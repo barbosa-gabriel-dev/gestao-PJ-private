@@ -123,7 +123,7 @@
         </button>
       </div>
 
-      <!-- Painel de Capital de Giro (CDB) + Aportes, Resgates e Histórico -->
+      <!-- Painel de Capital de Giro (CDB) + Aportes, Resgates, Rendimentos e Histórico -->
       <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
         <div class="flex flex-wrap justify-between items-center gap-4">
           <div class="flex items-center gap-3.5">
@@ -140,11 +140,14 @@
           </div>
 
           <div class="flex flex-wrap gap-2">
-            <button id="btnAbrirModalCdb" onclick="abrirModalGuardarCdb()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-lg font-medium text-sm shadow-sm flex items-center gap-2 transition">
+            <button id="btnAbrirModalCdb" onclick="abrirModalGuardarCdb()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2.5 rounded-lg font-medium text-sm shadow-sm flex items-center gap-2 transition">
               <i class="fa-solid fa-piggy-bank"></i> Guardar Saldo em CDB
             </button>
-            <button id="btnAbrirModalResgateCdb" onclick="abrirModalResgateCdb()" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2.5 rounded-lg font-medium text-sm shadow-sm flex items-center gap-2 transition">
+            <button id="btnAbrirModalResgateCdb" onclick="abrirModalResgateCdb()" class="bg-amber-600 hover:bg-amber-700 text-white px-3.5 py-2.5 rounded-lg font-medium text-sm shadow-sm flex items-center gap-2 transition">
               <i class="fa-solid fa-money-bill-transfer"></i> Resgatar para Caixa
+            </button>
+            <button onclick="abrirModalRendimentoCdb()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2.5 rounded-lg font-medium text-sm shadow-sm flex items-center gap-2 transition">
+              <i class="fa-solid fa-chart-line"></i> Rendimentos / Abater
             </button>
             <button onclick="alternarHistoricoCdb()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3.5 py-2.5 rounded-lg font-medium text-sm border border-slate-300 flex items-center gap-2 transition">
               <i class="fa-solid fa-clock-rotate-left"></i> Histórico CDB
@@ -152,7 +155,6 @@
           </div>
         </div>
 
-        <!-- Histórico de Aportes e Resgates CDB (Expansível) -->
         <div id="painelHistoricoCdb" class="hidden border-t border-slate-200 pt-4">
           <h4 class="text-xs font-bold uppercase text-slate-600 mb-2.5">Histórico de Movimentações do CDB (Capital de Giro)</h4>
           <div id="listaHistoricoCdb" class="space-y-2 text-xs max-h-60 overflow-y-auto pr-1"></div>
@@ -240,7 +242,7 @@
         <table class="w-full text-left border-collapse text-sm">
           <thead>
             <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-xs">
-              <th class="py-3 px-4">Vencimento</th>
+              <th class="py-3 px-4">Vencimento / Pagto</th>
               <th class="py-3 px-4">Tipo</th>
               <th class="py-3 px-4">Descrição / Centro Custo</th>
               <th class="py-3 px-4">Categoria</th>
@@ -327,8 +329,8 @@
   </main>
 
   <!-- ================= MODAL: NOVO / EDITAR LANÇAMENTO ================= -->
-  <div id="modalLancamento" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-xl max-w-lg w-full p-6 shadow-xl space-y-4">
+  <div id="modalLancamento" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-xl max-w-lg w-full p-6 shadow-xl space-y-4 my-8">
       <div class="flex justify-between items-center border-b pb-3">
         <h3 id="tituloModalLanc" class="font-bold text-lg">Novo Lançamento</h3>
         <button onclick="fecharModal('modalLancamento')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
@@ -345,9 +347,25 @@
             </select>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Valor (R$)</label>
-            <input type="number" step="0.01" id="lancValor" required placeholder="0.00" class="w-full border rounded-lg px-3 py-2">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Valor Base (R$)</label>
+            <input type="number" step="0.01" id="lancValor" oninput="atualizarPreviewLancamento()" required placeholder="0.00" class="w-full border rounded-lg px-3 py-2">
           </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Juros / Acréscimo (R$)</label>
+            <input type="number" step="0.01" min="0" id="lancJuros" oninput="atualizarPreviewLancamento()" value="0" placeholder="0.00" class="w-full border rounded-lg px-3 py-2 text-rose-700">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Desconto (R$)</label>
+            <input type="number" step="0.01" min="0" id="lancDesconto" oninput="atualizarPreviewLancamento()" value="0" placeholder="0.00" class="w-full border rounded-lg px-3 py-2 text-emerald-700">
+          </div>
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 flex justify-between items-center text-xs">
+          <span class="text-slate-600 font-medium">Valor Final (Base + Juros - Desconto):</span>
+          <strong id="lancUiValorFinal" class="text-sm font-bold text-slate-900">R$ 0,00</strong>
         </div>
 
         <div>
@@ -366,14 +384,21 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-3 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Vencimento</label>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Data de Vencimento</label>
             <input type="date" id="lancVencimento" required class="w-full border rounded-lg px-3 py-2">
           </div>
           <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Data Real de Pagto / Receb.</label>
+            <input type="date" id="lancDataPagamento" class="w-full border rounded-lg px-3 py-2">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Status</label>
-            <select id="lancStatus" class="w-full border rounded-lg px-3 py-2">
+            <select id="lancStatus" onchange="sincronizarDataPagtoStatus()" class="w-full border rounded-lg px-3 py-2">
               <option value="Pendente">Pendente</option>
               <option value="Pago">Pago / Recebido</option>
             </select>
@@ -514,6 +539,11 @@
           <input type="text" id="cdbObs" placeholder="Ex: CDB liquidez diária para capital de giro..." class="w-full border rounded-lg px-3 py-2">
         </div>
 
+        <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer pt-1">
+          <input type="checkbox" id="cdbRegistrarLancamentos" checked class="rounded text-indigo-600">
+          <span>Registrar saída na aba <strong>Lançamentos</strong> (reflete no caixa do mês)</span>
+        </label>
+
         <div class="pt-3 border-t flex justify-end gap-2">
           <button type="button" onclick="fecharModal('modalGuardarCdb')" class="px-4 py-2 rounded-lg border text-slate-600 hover:bg-slate-50">Cancelar</button>
           <button type="submit" id="btnSubmitCdb" class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-medium">Confirmar em CDB</button>
@@ -563,9 +593,77 @@
           <input type="text" id="rsgObs" placeholder="Ex: Cobertura de folha ou compra de estoque..." class="w-full border rounded-lg px-3 py-2">
         </div>
 
+        <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer pt-1">
+          <input type="checkbox" id="rsgRegistrarLancamentos" checked class="rounded text-indigo-600">
+          <span>Registrar entrada na aba <strong>Lançamentos</strong> (reflete no caixa do mês)</span>
+        </label>
+
         <div class="pt-3 border-t flex justify-end gap-2">
           <button type="button" onclick="fecharModal('modalResgatarCdb')" class="px-4 py-2 rounded-lg border text-slate-600 hover:bg-slate-50">Cancelar</button>
           <button type="submit" id="btnSubmitResgatarCdb" class="px-5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-medium">Confirmar Resgate</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: LANÇAR OU ABATER RENDIMENTOS DO CDB ================= -->
+  <div id="modalRendimentoCdb" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-xl space-y-4">
+      <div class="flex justify-between items-center border-b pb-3">
+        <div class="flex items-center gap-2">
+          <div class="bg-emerald-100 text-emerald-700 p-2 rounded-lg"><i class="fa-solid fa-chart-line"></i></div>
+          <div>
+            <h3 class="font-bold text-base leading-tight">Rendimentos & Ajustes do CDB</h3>
+            <p class="text-xs text-slate-500">Lançar rendimento ou abater valor manualmente</p>
+          </div>
+        </div>
+        <button onclick="fecharModal('modalRendimentoCdb')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+      </div>
+
+      <form id="formRendimentoCdb" onsubmit="confirmarRendimentoCdb(event)" class="space-y-3 text-sm">
+        <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 flex justify-between items-center">
+          <span class="text-xs text-slate-600 font-medium">Saldo Atual do CDB:</span>
+          <strong id="rndSaldoCdbAtual" class="text-base font-bold text-indigo-700">R$ 0,00</strong>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Operação</label>
+            <select id="rndTipoOperacao" class="w-full border rounded-lg px-3 py-2 font-medium">
+              <option value="Rendimento">Lançar Rendimento (+)</option>
+              <option value="Abater">Abater / Ajustar (-)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Valor (R$)</label>
+            <input type="number" step="0.01" min="0.01" id="rndValor" required placeholder="0.00" class="w-full border rounded-lg px-3 py-2 font-bold">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Data do Lançamento</label>
+            <input type="date" id="rndData" required class="w-full border rounded-lg px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Descrição</label>
+            <input type="text" id="rndDescricao" required placeholder="Ex: Rendimento CDB / IR / Ajuste" class="w-full border rounded-lg px-3 py-2">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Observações</label>
+          <input type="text" id="rndObs" placeholder="Detalhes do rendimento ou abatimento manual..." class="w-full border rounded-lg px-3 py-2">
+        </div>
+
+        <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer pt-1">
+          <input type="checkbox" id="rndRegistrarLancamentos" class="rounded text-indigo-600">
+          <span>Registrar também na aba <strong>Lançamentos</strong></span>
+        </label>
+
+        <div class="pt-3 border-t flex justify-end gap-2">
+          <button type="button" onclick="fecharModal('modalRendimentoCdb')" class="px-4 py-2 rounded-lg border text-slate-600 hover:bg-slate-50">Cancelar</button>
+          <button type="submit" id="btnSubmitRendimentoCdb" class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium">Salvar no CDB</button>
         </div>
       </form>
     </div>
@@ -726,8 +824,10 @@
     window.addEventListener('DOMContentLoaded', () => {
       const hoje = new Date();
       const mesAtual = hoje.toISOString().slice(0, 7);
+      const hojeStr = hoje.toISOString().slice(0, 10);
       document.getElementById('filtroMes').value = mesAtual;
-      document.getElementById('lancVencimento').value = hoje.toISOString().slice(0, 10);
+      document.getElementById('lancVencimento').value = hojeStr;
+      document.getElementById('lancDataPagamento').value = hojeStr;
 
       document.getElementById('filtroMes').addEventListener('change', atualizarVisaoGeral);
 
@@ -896,7 +996,9 @@
     function calcularSaldoCdb() {
       return (estado.capital_giro_cdb || []).reduce((acc, item) => {
         const v = Number(item.Valor) || 0;
-        return String(item.Tipo_Mov).toLowerCase() === 'resgate' ? acc - v : acc + v;
+        const tipo = String(item.Tipo_Mov || '').toLowerCase();
+        if (tipo === 'resgate' || tipo === 'abatimento') return acc - v;
+        return acc + v;
       }, 0);
     }
 
@@ -973,25 +1075,30 @@
       const lista = [...(estado.capital_giro_cdb || [])].reverse();
 
       if (!lista.length) {
-        container.innerHTML = `<p class="text-slate-400 py-3 text-center">Nenhum aporte ou resgate registrado no CDB ainda.</p>`;
+        container.innerHTML = `<p class="text-slate-400 py-3 text-center">Nenhum aporte, resgate ou rendimento registrado no CDB ainda.</p>`;
         return;
       }
 
       container.innerHTML = lista.map(m => {
-        const isResgate = String(m.Tipo_Mov).toLowerCase() === 'resgate';
+        const tipoLower = String(m.Tipo_Mov || '').toLowerCase();
+        const isSaidaCdb = tipoLower === 'resgate' || tipoLower === 'abatimento';
+        const corBadge = tipoLower === 'rendimento'
+          ? 'bg-emerald-100 text-emerald-800'
+          : (isSaidaCdb ? 'bg-amber-100 text-amber-800' : 'bg-indigo-100 text-indigo-800');
+
         return `
           <div class="flex flex-wrap justify-between items-center gap-2 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
             <div>
               <div class="flex items-center gap-2">
                 <span class="font-mono font-semibold text-slate-700">${m.Data_Aporte || '-'}</span>
-                <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase ${isResgate ? 'bg-amber-100 text-amber-800' : 'bg-indigo-100 text-indigo-800'}">${isResgate ? 'Resgate' : 'Aporte'}</span>
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase ${corBadge}">${m.Tipo_Mov || 'Movimento'}</span>
                 ${m.Mes_Origem ? `<span class="text-[11px] text-slate-400">Ref: ${m.Mes_Origem}</span>` : ''}
               </div>
               <div class="text-slate-700 font-medium mt-0.5">${m.Descricao || '-'}</div>
               ${m.Observacoes ? `<div class="text-[11px] text-slate-400">${m.Observacoes}</div>` : ''}
             </div>
-            <span class="font-bold whitespace-nowrap ${isResgate ? 'text-amber-700' : 'text-indigo-700'}">
-              ${isResgate ? '- ' : '+ '}${formatarMoeda(m.Valor)}
+            <span class="font-bold whitespace-nowrap ${isSaidaCdb ? 'text-amber-700' : 'text-emerald-700'}">
+              ${isSaidaCdb ? '- ' : '+ '}${formatarMoeda(m.Valor)}
             </span>
           </div>
         `;
@@ -1012,6 +1119,7 @@
       document.getElementById('cdbValor').value = saldoRealMesAtualGlobal.toFixed(2);
       document.getElementById('cdbData').value = hojeStr;
       document.getElementById('cdbDescricao').value = `Reserva Capital de Giro (${mesFiltro})`;
+      document.getElementById('cdbRegistrarLancamentos').checked = true;
 
       const btn = document.getElementById('btnSubmitCdb');
       btn.disabled = false;
@@ -1041,7 +1149,7 @@
           Data_Aporte: document.getElementById('cdbData').value,
           Descricao: document.getElementById('cdbDescricao').value.trim(),
           Observacoes: document.getElementById('cdbObs').value.trim(),
-          Debitar_Caixa_Mes: true
+          Registrar_Lancamentos: document.getElementById('cdbRegistrarLancamentos').checked
         }
       }, btn, 'Guardando...');
 
@@ -1064,6 +1172,7 @@
       document.getElementById('rsgValor').value = '';
       document.getElementById('rsgData').value = hojeStr;
       document.getElementById('rsgDescricao').value = `Reforço de Caixa (${mesFiltro})`;
+      document.getElementById('rsgRegistrarLancamentos').checked = true;
 
       const btn = document.getElementById('btnSubmitResgatarCdb');
       btn.disabled = false;
@@ -1092,12 +1201,62 @@
           Mes_Destino: mesFiltro,
           Data_Resgate: document.getElementById('rsgData').value,
           Descricao: document.getElementById('rsgDescricao').value.trim(),
-          Observacoes: document.getElementById('rsgObs').value.trim()
+          Observacoes: document.getElementById('rsgObs').value.trim(),
+          Registrar_Lancamentos: document.getElementById('rsgRegistrarLancamentos').checked
         }
       }, btn, 'Resgatando...');
 
       if (ok) {
         fecharModal('modalResgatarCdb');
+      }
+    }
+
+    function abrirModalRendimentoCdb() {
+      const hojeStr = new Date().toISOString().slice(0, 10);
+      document.getElementById('formRendimentoCdb').reset();
+      document.getElementById('rndSaldoCdbAtual').innerText = formatarMoeda(saldoCdbAtualGlobal);
+      document.getElementById('rndTipoOperacao').value = 'Rendimento';
+      document.getElementById('rndData').value = hojeStr;
+      document.getElementById('rndDescricao').value = 'Rendimento CDB';
+      document.getElementById('rndRegistrarLancamentos').checked = false;
+
+      const btn = document.getElementById('btnSubmitRendimentoCdb');
+      btn.disabled = false;
+      btn.innerText = 'Salvar no CDB';
+
+      document.getElementById('modalRendimentoCdb').classList.remove('hidden');
+    }
+
+    async function confirmarRendimentoCdb(e) {
+      e.preventDefault();
+      if (emProcessamento) return;
+
+      const tipoOp = document.getElementById('rndTipoOperacao').value;
+      const valor = parseFloat(document.getElementById('rndValor').value) || 0;
+      if (valor <= 0) return alert('Informe um valor maior que zero.');
+      if (tipoOp === 'Abater' && valor > saldoCdbAtualGlobal + 0.009) {
+        return alert(`O valor do abatimento não pode exceder o saldo atual do CDB (${formatarMoeda(saldoCdbAtualGlobal)}).`);
+      }
+
+      const btn = document.getElementById('btnSubmitRendimentoCdb');
+      const dataMov = document.getElementById('rndData').value;
+      const mesRef = String(dataMov || document.getElementById('filtroMes').value).slice(0, 7);
+
+      const ok = await enviarPost({
+        acao: 'movimentar_rendimento_cdb',
+        dados: {
+          Tipo_Operacao: tipoOp,
+          Valor: valor,
+          Data_Mov: dataMov,
+          Mes_Ref: mesRef,
+          Descricao: document.getElementById('rndDescricao').value.trim(),
+          Observacoes: document.getElementById('rndObs').value.trim(),
+          Registrar_Lancamentos: document.getElementById('rndRegistrarLancamentos').checked
+        }
+      }, btn, 'Salvando...');
+
+      if (ok) {
+        fecharModal('modalRendimentoCdb');
       }
     }
 
@@ -1258,7 +1417,10 @@
 
         return `
           <tr class="hover:bg-slate-50">
-            <td class="py-3 px-4 whitespace-nowrap">${l.Data_Vencimento || '-'}</td>
+            <td class="py-3 px-4 whitespace-nowrap text-xs">
+              <div>Venc: <strong>${l.Data_Vencimento || '-'}</strong></div>
+              ${l.Data_Pagamento ? `<div class="text-emerald-700">Pagto: ${l.Data_Pagamento}</div>` : ''}
+            </td>
             <td class="py-3 px-4">${l.Tipo}</td>
             <td class="py-3 px-4">
               <div class="font-medium text-slate-800">${l.Descricao}</div>
@@ -1371,18 +1533,40 @@
       }
     }
 
+    function atualizarPreviewLancamento() {
+      const base = parseFloat(document.getElementById('lancValor').value) || 0;
+      const juros = parseFloat(document.getElementById('lancJuros').value) || 0;
+      const desconto = parseFloat(document.getElementById('lancDesconto').value) || 0;
+      const finalVal = Math.max(0, base + juros - desconto);
+      document.getElementById('lancUiValorFinal').innerText = formatarMoeda(finalVal);
+    }
+
+    function sincronizarDataPagtoStatus() {
+      const status = document.getElementById('lancStatus').value;
+      const campoDataPagto = document.getElementById('lancDataPagamento');
+      const campoVenc = document.getElementById('lancVencimento');
+      if (status === 'Pago' && !campoDataPagto.value) {
+        campoDataPagto.value = campoVenc.value || new Date().toISOString().slice(0, 10);
+      }
+    }
+
     function abrirModalLancamento(tipoPadrao) {
       const btn = document.getElementById('btnSubmitLanc');
       btn.disabled = false;
       btn.innerText = 'Salvar na Planilha';
 
+      const hojeStr = new Date().toISOString().slice(0, 10);
       document.getElementById('formLancamento').reset();
       document.getElementById('lancId').value = '';
       document.getElementById('lancTipo').value = tipoPadrao;
+      document.getElementById('lancJuros').value = '0';
+      document.getElementById('lancDesconto').value = '0';
       document.getElementById('lancCentroCusto').value = 'Geral';
-      document.getElementById('lancVencimento').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('lancVencimento').value = hojeStr;
+      document.getElementById('lancDataPagamento').value = hojeStr;
       document.getElementById('tituloModalLanc').innerText = tipoPadrao === 'Entrada' ? 'Nova Receita (Entrada)' : 'Nova Despesa (Saída)';
       atualizarSelectCategorias();
+      atualizarPreviewLancamento();
       document.getElementById('modalLancamento').classList.remove('hidden');
     }
 
@@ -1399,13 +1583,17 @@
       atualizarSelectCategorias(item.Categoria);
 
       document.getElementById('lancValor').value = Number(item.Valor) || 0;
+      document.getElementById('lancJuros').value = '0';
+      document.getElementById('lancDesconto').value = '0';
       document.getElementById('lancDescricao').value = item.Descricao || '';
       document.getElementById('lancCentroCusto').value = item.Centro_Custo || 'Geral';
       document.getElementById('lancVencimento').value = item.Data_Vencimento || '';
+      document.getElementById('lancDataPagamento').value = item.Data_Pagamento || '';
       document.getElementById('lancStatus').value = item.Status === 'Pago' ? 'Pago' : 'Pendente';
       document.getElementById('lancForma').value = item.Forma_Pagto || 'PIX';
       document.getElementById('lancObservacoes').value = item.Observacoes || '';
 
+      atualizarPreviewLancamento();
       document.getElementById('tituloModalLanc').innerText = `Editar ${item.Tipo}: ${item.Descricao}`;
       document.getElementById('modalLancamento').classList.remove('hidden');
     }
@@ -1503,7 +1691,7 @@
       document.getElementById('copDia').value = Number(item.Dia_Vencimento) || 10;
       document.getElementById('copCategoria').value = item.Categoria || '';
       document.getElementById('copCentro').value = item.Centro_Custo || 'Operacional';
-      document.getElementById('copAtivo').value = String(item.Ativo).toLowerCase() === 'não' ? 'Não' : 'Sim';
+      document.getElementById('copAtivo').value = String(c.Ativo).toLowerCase() === 'não' ? 'Não' : 'Sim';
 
       document.getElementById('tituloModalCustoOp').innerText = `Editar Custo Fixo: ${item.Descricao}`;
       document.getElementById('modalCustoOp').classList.remove('hidden');
@@ -1545,22 +1733,40 @@
 
       const btnSubmit = document.getElementById('btnSubmitLanc');
       const idExistente = document.getElementById('lancId').value.trim();
+
+      const valorBase = parseFloat(document.getElementById('lancValor').value) || 0;
+      const juros = parseFloat(document.getElementById('lancJuros').value) || 0;
+      const desconto = parseFloat(document.getElementById('lancDesconto').value) || 0;
+      const valorFinal = Math.max(0, valorBase + juros - desconto);
+
       const status = document.getElementById('lancStatus').value;
       const venc = document.getElementById('lancVencimento').value;
+      const dataPagtoInformada = document.getElementById('lancDataPagamento').value;
+      const dataPagtoFinal = status === 'Pago' ? (dataPagtoInformada || venc) : (dataPagtoInformada || '');
+
+      const obsBase = (document.getElementById('lancObservacoes').value || '').trim();
+      const detalhesAjuste = [];
+      if (juros > 0) detalhesAjuste.push(`Juros: +${formatarMoeda(juros)}`);
+      if (desconto > 0) detalhesAjuste.push(`Desconto: -${formatarMoeda(desconto)}`);
+      if (juros > 0 || desconto > 0) detalhesAjuste.push(`Base: ${formatarMoeda(valorBase)}`);
+
+      const obsFinal = detalhesAjuste.length
+        ? `${obsBase ? obsBase + ' | ' : ''}${detalhesAjuste.join(' • ')}`
+        : obsBase;
 
       const dados = {
         ID: idExistente || undefined,
         Tipo: document.getElementById('lancTipo').value,
-        Valor: parseFloat(document.getElementById('lancValor').value),
+        Valor: valorFinal,
         Descricao: document.getElementById('lancDescricao').value,
         Categoria: document.getElementById('lancCategoria').value,
         Centro_Custo: document.getElementById('lancCentroCusto').value,
         Data_Competencia: venc,
         Data_Vencimento: venc,
-        Data_Pagamento: status === 'Pago' ? venc : '',
+        Data_Pagamento: dataPagtoFinal,
         Status: status,
         Forma_Pagto: document.getElementById('lancForma').value,
-        Observacoes: document.getElementById('lancObservacoes').value
+        Observacoes: obsFinal
       };
 
       const acao = idExistente ? 'editar_lancamento' : 'adicionar_lancamento';
