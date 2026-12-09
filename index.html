@@ -391,7 +391,12 @@
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Data Real de Pagto / Receb.</label>
-            <input type="date" id="lancDataPagamento" class="w-full border rounded-lg px-3 py-2">
+            <div class="flex items-center gap-1.5">
+              <input type="date" id="lancDataPagamento" class="w-full border rounded-lg px-3 py-2">
+              <button type="button" onclick="limparDataPagamentoLanc()" title="Limpar data de pagamento/recebimento" class="px-2.5 py-2 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-100 text-xs">
+                <i class="fa-solid fa-eraser"></i>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -827,7 +832,7 @@
       const hojeStr = hoje.toISOString().slice(0, 10);
       document.getElementById('filtroMes').value = mesAtual;
       document.getElementById('lancVencimento').value = hojeStr;
-      document.getElementById('lancDataPagamento').value = hojeStr;
+      document.getElementById('lancDataPagamento').value = '';
 
       document.getElementById('filtroMes').addEventListener('change', atualizarVisaoGeral);
 
@@ -1419,7 +1424,7 @@
           <tr class="hover:bg-slate-50">
             <td class="py-3 px-4 whitespace-nowrap text-xs">
               <div>Venc: <strong>${l.Data_Vencimento || '-'}</strong></div>
-              ${l.Data_Pagamento ? `<div class="text-emerald-700">Pagto: ${l.Data_Pagamento}</div>` : ''}
+              ${pago && l.Data_Pagamento ? `<div class="text-emerald-700">Pagto: ${l.Data_Pagamento}</div>` : ''}
             </td>
             <td class="py-3 px-4">${l.Tipo}</td>
             <td class="py-3 px-4">
@@ -1541,12 +1546,20 @@
       document.getElementById('lancUiValorFinal').innerText = formatarMoeda(finalVal);
     }
 
+    function limparDataPagamentoLanc() {
+      document.getElementById('lancDataPagamento').value = '';
+    }
+
     function sincronizarDataPagtoStatus() {
       const status = document.getElementById('lancStatus').value;
       const campoDataPagto = document.getElementById('lancDataPagamento');
       const campoVenc = document.getElementById('lancVencimento');
-      if (status === 'Pago' && !campoDataPagto.value) {
-        campoDataPagto.value = campoVenc.value || new Date().toISOString().slice(0, 10);
+      if (status === 'Pago') {
+        if (!campoDataPagto.value) {
+          campoDataPagto.value = campoVenc.value || new Date().toISOString().slice(0, 10);
+        }
+      } else {
+        campoDataPagto.value = '';
       }
     }
 
@@ -1563,7 +1576,8 @@
       document.getElementById('lancDesconto').value = '0';
       document.getElementById('lancCentroCusto').value = 'Geral';
       document.getElementById('lancVencimento').value = hojeStr;
-      document.getElementById('lancDataPagamento').value = hojeStr;
+      document.getElementById('lancDataPagamento').value = '';
+      document.getElementById('lancStatus').value = 'Pendente';
       document.getElementById('tituloModalLanc').innerText = tipoPadrao === 'Entrada' ? 'Nova Receita (Entrada)' : 'Nova Despesa (Saída)';
       atualizarSelectCategorias();
       atualizarPreviewLancamento();
@@ -1578,6 +1592,7 @@
       btn.disabled = false;
       btn.innerText = 'Salvar Alterações';
 
+      const isPago = item.Status === 'Pago';
       document.getElementById('lancId').value = item.ID;
       document.getElementById('lancTipo').value = item.Tipo || 'Saída';
       atualizarSelectCategorias(item.Categoria);
@@ -1588,8 +1603,8 @@
       document.getElementById('lancDescricao').value = item.Descricao || '';
       document.getElementById('lancCentroCusto').value = item.Centro_Custo || 'Geral';
       document.getElementById('lancVencimento').value = item.Data_Vencimento || '';
-      document.getElementById('lancDataPagamento').value = item.Data_Pagamento || '';
-      document.getElementById('lancStatus').value = item.Status === 'Pago' ? 'Pago' : 'Pendente';
+      document.getElementById('lancDataPagamento').value = isPago ? (item.Data_Pagamento || '') : '';
+      document.getElementById('lancStatus').value = isPago ? 'Pago' : 'Pendente';
       document.getElementById('lancForma').value = item.Forma_Pagto || 'PIX';
       document.getElementById('lancObservacoes').value = item.Observacoes || '';
 
@@ -1691,7 +1706,7 @@
       document.getElementById('copDia').value = Number(item.Dia_Vencimento) || 10;
       document.getElementById('copCategoria').value = item.Categoria || '';
       document.getElementById('copCentro').value = item.Centro_Custo || 'Operacional';
-      document.getElementById('copAtivo').value = String(c.Ativo).toLowerCase() === 'não' ? 'Não' : 'Sim';
+      document.getElementById('copAtivo').value = String(item.Ativo).toLowerCase() === 'não' ? 'Não' : 'Sim';
 
       document.getElementById('tituloModalCustoOp').innerText = `Editar Custo Fixo: ${item.Descricao}`;
       document.getElementById('modalCustoOp').classList.remove('hidden');
@@ -1741,8 +1756,10 @@
 
       const status = document.getElementById('lancStatus').value;
       const venc = document.getElementById('lancVencimento').value;
-      const dataPagtoInformada = document.getElementById('lancDataPagamento').value;
-      const dataPagtoFinal = status === 'Pago' ? (dataPagtoInformada || venc) : (dataPagtoInformada || '');
+      const dataPagtoInformada = document.getElementById('lancDataPagamento').value.trim();
+      const dataPagtoFinal = status === 'Pago'
+        ? (dataPagtoInformada || venc)
+        : (dataPagtoInformada || '');
 
       const obsBase = (document.getElementById('lancObservacoes').value || '').trim();
       const detalhesAjuste = [];
