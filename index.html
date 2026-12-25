@@ -110,7 +110,6 @@
         </div>
       </div>
 
-      <!-- Botões de Ação Rápida -->
       <div class="flex flex-wrap gap-3">
         <button onclick="abrirModalLancamento('Entrada')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-lg font-medium text-sm shadow-sm flex items-center gap-2 transition">
           <i class="fa-solid fa-plus"></i> Nova Receita (Entrada)
@@ -123,7 +122,6 @@
         </button>
       </div>
 
-      <!-- Painel de Capital de Giro (CDB) + Aportes, Resgates, Rendimentos e Histórico -->
       <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
         <div class="flex flex-wrap justify-between items-center gap-4">
           <div class="flex items-center gap-3.5">
@@ -161,7 +159,6 @@
         </div>
       </div>
 
-      <!-- Gráficos -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
           <h3 class="font-bold text-slate-700 text-sm mb-4">Visão do Mês: Realizado vs. Previsto</h3>
@@ -173,7 +170,6 @@
         </div>
       </div>
 
-      <!-- Datas Importantes & Fluxo por Datas Configuráveis (Padrão 07 e 22) -->
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
           <div class="flex items-center justify-between gap-2">
@@ -227,8 +223,16 @@
             <option value="Pendente">Pendentes / Atrasados</option>
             <option value="Pago">Pagos / Recebidos</option>
           </select>
+          <select id="ordenarLancamentos" onchange="renderizarTabelaLancamentos()" class="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+            <option value="VENCIMENTO">Ordenar: Data de Vencimento</option>
+            <option value="REALIZACAO">Ordenar: Data de Realização</option>
+            <option value="ALFABETICA">Ordenar: Ordem Alfabética (A–Z)</option>
+          </select>
         </div>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
+          <button id="btnBaixarLote" onclick="abrirModalBaixarLote()" disabled class="bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5">
+            <i class="fa-solid fa-check-double"></i> Baixar Selecionados (<span id="contadorSelecionadosLote">0</span>)
+          </button>
           <button onclick="abrirModalLancamento('Entrada')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-lg text-sm font-medium">
             <i class="fa-solid fa-plus mr-1"></i> Receita
           </button>
@@ -242,7 +246,10 @@
         <table class="w-full text-left border-collapse text-sm">
           <thead>
             <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-xs">
-              <th class="py-3 px-4">Vencimento / Pagto</th>
+              <th class="py-3 px-3 w-10 text-center">
+                <input type="checkbox" id="checkTodosPendentes" onchange="alternarSelecionarTodos(this.checked)" title="Selecionar pendentes visíveis" class="rounded border-slate-300">
+              </th>
+              <th class="py-3 px-4">Vencimento / Realiz. / Pagto</th>
               <th class="py-3 px-4">Tipo</th>
               <th class="py-3 px-4">Descrição / Centro Custo</th>
               <th class="py-3 px-4">Categoria</th>
@@ -370,7 +377,7 @@
 
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">Descrição</label>
-          <input type="text" id="lancDescricao" required placeholder="Ex: Manutenção, Venda, Combustível..." class="w-full border rounded-lg px-3 py-2">
+          <input type="text" id="lancDescricao" required placeholder="Ex: Entrega Mercado Livre, Venda, Combustível..." class="w-full border rounded-lg px-3 py-2">
         </div>
 
         <div class="grid grid-cols-2 gap-3">
@@ -390,6 +397,18 @@
             <input type="date" id="lancVencimento" required class="w-full border rounded-lg px-3 py-2">
           </div>
           <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Data de Realização (Acontecimento)</label>
+            <div class="flex items-center gap-1.5">
+              <input type="date" id="lancDataRealizacao" class="w-full border rounded-lg px-3 py-2">
+              <button type="button" onclick="document.getElementById('lancDataRealizacao').value = ''" title="Limpar data de realização" class="px-2.5 py-2 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-100 text-xs">
+                <i class="fa-solid fa-eraser"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Data Real de Pagto / Receb.</label>
             <div class="flex items-center gap-1.5">
               <input type="date" id="lancDataPagamento" class="w-full border rounded-lg px-3 py-2">
@@ -398,9 +417,6 @@
               </button>
             </div>
           </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Status</label>
             <select id="lancStatus" onchange="sincronizarDataPagtoStatus()" class="w-full border rounded-lg px-3 py-2">
@@ -429,6 +445,44 @@
         <div class="pt-3 border-t flex justify-end gap-2">
           <button type="button" onclick="fecharModal('modalLancamento')" class="px-4 py-2 rounded-lg border text-slate-600 hover:bg-slate-50">Cancelar</button>
           <button type="submit" id="btnSubmitLanc" class="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium">Salvar na Planilha</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: BAIXA EM LOTE ================= -->
+  <div id="modalBaixarLote" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-xl space-y-4">
+      <div class="flex justify-between items-center border-b pb-3">
+        <div>
+          <h3 class="font-bold text-lg">Dar Baixa em Lote</h3>
+          <p id="loteResumo" class="text-xs text-slate-500">0 lançamento(s) selecionado(s)</p>
+        </div>
+        <button onclick="fecharModal('modalBaixarLote')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+      </div>
+      <form id="formBaixarLote" onsubmit="confirmarBaixarLote(event)" class="space-y-3 text-sm">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Data de Pagamento / Recebimento</label>
+          <input type="date" id="loteDataPagto" required class="w-full border rounded-lg px-3 py-2">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Data de Realização (opcional para todos)</label>
+          <input type="date" id="loteDataRealizacao" class="w-full border rounded-lg px-3 py-2">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Forma de Pagamento</label>
+          <select id="loteFormaPagto" class="w-full border rounded-lg px-3 py-2">
+            <option value="">Manter atual</option>
+            <option value="PIX">PIX</option>
+            <option value="Transferência">Transferência</option>
+            <option value="Boleto">Boleto</option>
+            <option value="Dinheiro">Dinheiro</option>
+            <option value="Cartão">Cartão</option>
+          </select>
+        </div>
+        <div class="pt-3 border-t flex justify-end gap-2">
+          <button type="button" onclick="fecharModal('modalBaixarLote')" class="px-4 py-2 rounded-lg border text-slate-600">Cancelar</button>
+          <button type="submit" id="btnConfirmarLote" class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium">Confirmar Baixa</button>
         </div>
       </form>
     </div>
@@ -489,11 +543,6 @@
             <option value="Cartão">Cartão</option>
           </select>
         </div>
-
-        <p class="text-xs text-slate-500 bg-amber-50 border border-amber-200 p-2.5 rounded-lg">
-          <i class="fa-solid fa-circle-info text-amber-600 mr-1"></i>
-          O sistema registrará uma saída <strong>Paga</strong> na data informada e reduzirá automaticamente o saldo restante desta mensalidade.
-        </p>
 
         <div class="pt-3 border-t flex justify-end gap-2">
           <button type="button" onclick="fecharModal('modalAbatimento')" class="px-4 py-2 rounded-lg border text-slate-600 hover:bg-slate-50">Cancelar</button>
@@ -683,7 +732,6 @@
       </div>
       <form id="formCustoOp" onsubmit="salvarCustoOp(event)" class="space-y-3 text-sm">
         <input type="hidden" id="copId" value="">
-
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">Descrição do Custo Fixo</label>
           <input type="text" id="copDescricao" required placeholder="Ex: Contador, Internet, DAS..." class="w-full border rounded-lg px-3 py-2">
@@ -732,12 +780,10 @@
       </div>
       <form id="formCategoria" onsubmit="salvarCategoria(event)" class="space-y-3 text-sm">
         <input type="hidden" id="catId" value="">
-
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">Nome da Categoria</label>
           <input type="text" id="catNome" required placeholder="Ex: Fretes e Entregas, Manutenção Elétrica..." class="w-full border rounded-lg px-3 py-2">
         </div>
-
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Tipo de Fluxo</label>
@@ -761,7 +807,6 @@
             </select>
           </div>
         </div>
-
         <div class="pt-3 border-t flex justify-end gap-2">
           <button type="button" onclick="fecharModal('modalCategoria')" class="px-4 py-2 rounded-lg border text-slate-600 hover:bg-slate-50">Cancelar</button>
           <button type="submit" id="btnSubmitCat" class="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium">Salvar Categoria</button>
@@ -777,7 +822,7 @@
         <i class="fa-solid fa-link text-blue-600 text-lg"></i>
         <h3 class="font-bold text-lg">Conexão com Google Sheets (PJ)</h3>
       </div>
-      <p class="text-xs text-slate-500">Estes dados ficam salvos no seu navegador (`localStorage`), permitindo conectar este painel a qualquer conta Google.</p>
+      <p class="text-xs text-slate-500">Estes dados ficam salvos no seu navegador (localStorage), permitindo conectar este painel a qualquer conta Google.</p>
       <div class="space-y-3 text-sm">
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">URL do Web App (Google Apps Script)</label>
@@ -825,6 +870,7 @@
     let emProcessamento = false;
     let saldoRealMesAtualGlobal = 0;
     let saldoCdbAtualGlobal = 0;
+    let selecionadosLote = new Set();
 
     window.addEventListener('DOMContentLoaded', () => {
       const hoje = new Date();
@@ -833,8 +879,13 @@
       document.getElementById('filtroMes').value = mesAtual;
       document.getElementById('lancVencimento').value = hojeStr;
       document.getElementById('lancDataPagamento').value = '';
+      document.getElementById('lancDataRealizacao').value = '';
 
-      document.getElementById('filtroMes').addEventListener('change', atualizarVisaoGeral);
+      document.getElementById('filtroMes').addEventListener('change', () => {
+        selecionadosLote.clear();
+        atualizarContadorLote();
+        atualizarVisaoGeral();
+      });
 
       const url = localStorage.getItem(STORAGE_KEY_URL);
       const token = localStorage.getItem(STORAGE_KEY_TOKEN);
@@ -845,6 +896,15 @@
         carregarDados();
       }
     });
+
+    function extrairDataRealizacao(obs) {
+      const m = String(obs || '').match(/\[Realizado:\s*(\d{4}-\d{2}-\d{2})\]/);
+      return m ? m[1] : '';
+    }
+
+    function limparTagRealizacao(obs) {
+      return String(obs || '').replace(/\[Realizado:\s*\d{4}-\d{2}-\d{2}\]\s*\|?\s*/g, '').trim();
+    }
 
     function obterDiasCorte() {
       const cfg1 = estado.config.find(c => c.Chave === 'DIA_CORTE_1');
@@ -1158,9 +1218,7 @@
         }
       }, btn, 'Guardando...');
 
-      if (ok) {
-        fecharModal('modalGuardarCdb');
-      }
+      if (ok) fecharModal('modalGuardarCdb');
     }
 
     function abrirModalResgateCdb() {
@@ -1211,9 +1269,7 @@
         }
       }, btn, 'Resgatando...');
 
-      if (ok) {
-        fecharModal('modalResgatarCdb');
-      }
+      if (ok) fecharModal('modalResgatarCdb');
     }
 
     function abrirModalRendimentoCdb() {
@@ -1260,9 +1316,7 @@
         }
       }, btn, 'Salvando...');
 
-      if (ok) {
-        fecharModal('modalRendimentoCdb');
-      }
+      if (ok) fecharModal('modalRendimentoCdb');
     }
 
     function renderizarGraficos(entPagas, entPend, saiPagas, saiPend, lancMes) {
@@ -1388,10 +1442,65 @@
         : `<p class="text-slate-400 py-3 text-center">Nenhum débito previsto no mês.</p>`;
     }
 
+    function atualizarContadorLote() {
+      const el = document.getElementById('contadorSelecionadosLote');
+      const btn = document.getElementById('btnBaixarLote');
+      if (el) el.innerText = selecionadosLote.size;
+      if (btn) btn.disabled = selecionadosLote.size === 0;
+    }
+
+    function alternarSelecaoLote(id, marcado) {
+      if (marcado) selecionadosLote.add(String(id));
+      else selecionadosLote.delete(String(id));
+      atualizarContadorLote();
+    }
+
+    function alternarSelecionarTodos(marcado) {
+      const checks = document.querySelectorAll('.check-lote-pendente');
+      checks.forEach(chk => {
+        chk.checked = marcado;
+        if (marcado) selecionadosLote.add(chk.value);
+        else selecionadosLote.delete(chk.value);
+      });
+      atualizarContadorLote();
+    }
+
+    function abrirModalBaixarLote() {
+      if (!selecionadosLote.size) return;
+      const hoje = new Date().toISOString().slice(0, 10);
+      const itens = estado.lancamentos.filter(l => selecionadosLote.has(String(l.ID)));
+      const soma = itens.reduce((acc, l) => acc + (Number(l.Valor) || 0), 0);
+      document.getElementById('loteResumo').innerText = `${itens.length} lançamento(s) • Total: ${formatarMoeda(soma)}`;
+      document.getElementById('loteDataPagto').value = hoje;
+      document.getElementById('loteDataRealizacao').value = '';
+      document.getElementById('loteFormaPagto').value = '';
+      document.getElementById('modalBaixarLote').classList.remove('hidden');
+    }
+
+    async function confirmarBaixarLote(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btnConfirmarLote');
+      const ids = Array.from(selecionadosLote);
+      const ok = await enviarPost({
+        acao: 'baixar_lancamentos_lote',
+        ids: ids,
+        data_pagamento: document.getElementById('loteDataPagto').value,
+        data_realizacao: document.getElementById('loteDataRealizacao').value,
+        forma_pagto: document.getElementById('loteFormaPagto').value
+      }, btn, 'Baixando...');
+
+      if (ok) {
+        selecionadosLote.clear();
+        atualizarContadorLote();
+        fecharModal('modalBaixarLote');
+      }
+    }
+
     function renderizarTabelaLancamentos() {
       const mesFiltro = document.getElementById('filtroMes').value;
       const tipoFiltro = document.getElementById('filtroTipo').value;
       const statusFiltro = document.getElementById('filtroStatus').value;
+      const ordem = document.getElementById('ordenarLancamentos').value;
       const hojeStr = new Date().toISOString().slice(0, 10);
 
       const filtrados = estado.lancamentos.filter(l => {
@@ -1401,17 +1510,39 @@
         if (statusFiltro === 'Pago' && l.Status !== 'Pago') return false;
         if (statusFiltro === 'Pendente' && l.Status === 'Pago') return false;
         return true;
-      }).sort((a, b) => String(a.Data_Vencimento).localeCompare(String(b.Data_Vencimento)));
+      }).sort((a, b) => {
+        if (ordem === 'ALFABETICA') {
+          return String(a.Descricao || '').localeCompare(String(b.Descricao || ''), 'pt-BR', { sensitivity: 'base' });
+        }
+        if (ordem === 'REALIZACAO') {
+          const rA = extrairDataRealizacao(a.Observacoes);
+          const rB = extrairDataRealizacao(b.Observacoes);
+          if (rA !== rB) {
+            if (!rA) return 1;
+            if (!rB) return -1;
+            return rA.localeCompare(rB);
+          }
+        }
+        return String(a.Data_Vencimento || '').localeCompare(String(b.Data_Vencimento || ''));
+      });
 
       const tbody = document.getElementById('tabelaLancamentosBody');
+      const checkMaster = document.getElementById('checkTodosPendentes');
+      if (checkMaster) checkMaster.checked = false;
+
       if (!filtrados.length) {
-        tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400">Nenhum lançamento encontrado para este filtro.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400">Nenhum lançamento encontrado para este filtro.</td></tr>`;
+        atualizarContadorLote();
         return;
       }
 
       tbody.innerHTML = filtrados.map(l => {
         const pago = l.Status === 'Pago';
         const atrasado = !pago && l.Data_Vencimento && l.Data_Vencimento < hojeStr;
+        const dataReal = extrairDataRealizacao(l.Observacoes);
+        const obsLimpa = limparTagRealizacao(l.Observacoes);
+        const checked = selecionadosLote.has(String(l.ID)) ? 'checked' : '';
+
         const badgeStatus = pago
           ? `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">Pago</span>`
           : atrasado
@@ -1422,14 +1553,18 @@
 
         return `
           <tr class="hover:bg-slate-50">
+            <td class="py-3 px-3 text-center">
+              ${!pago ? `<input type="checkbox" value="${l.ID}" ${checked} onchange="alternarSelecaoLote('${l.ID}', this.checked)" class="check-lote-pendente rounded border-slate-300">` : ''}
+            </td>
             <td class="py-3 px-4 whitespace-nowrap text-xs">
               <div>Venc: <strong>${l.Data_Vencimento || '-'}</strong></div>
+              ${dataReal ? `<div class="text-blue-700">Realiz: ${dataReal}</div>` : ''}
               ${pago && l.Data_Pagamento ? `<div class="text-emerald-700">Pagto: ${l.Data_Pagamento}</div>` : ''}
             </td>
             <td class="py-3 px-4">${l.Tipo}</td>
             <td class="py-3 px-4">
               <div class="font-medium text-slate-800">${l.Descricao}</div>
-              <div class="text-xs text-slate-400">${l.Centro_Custo || 'Geral'} • ${l.Forma_Pagto || 'PIX'} ${l.Observacoes ? '• ' + l.Observacoes : ''}</div>
+              <div class="text-xs text-slate-400">${l.Centro_Custo || 'Geral'} • ${l.Forma_Pagto || 'PIX'} ${obsLimpa ? '• ' + obsLimpa : ''}</div>
             </td>
             <td class="py-3 px-4 text-slate-600">${l.Categoria}</td>
             <td class="py-3 px-4 whitespace-nowrap ${corValor}">${formatarMoeda(l.Valor)}</td>
@@ -1447,6 +1582,8 @@
           </tr>
         `;
       }).join('');
+
+      atualizarContadorLote();
     }
 
     function renderizarTabelaCustos() {
@@ -1576,6 +1713,7 @@
       document.getElementById('lancDesconto').value = '0';
       document.getElementById('lancCentroCusto').value = 'Geral';
       document.getElementById('lancVencimento').value = hojeStr;
+      document.getElementById('lancDataRealizacao').value = '';
       document.getElementById('lancDataPagamento').value = '';
       document.getElementById('lancStatus').value = 'Pendente';
       document.getElementById('tituloModalLanc').innerText = tipoPadrao === 'Entrada' ? 'Nova Receita (Entrada)' : 'Nova Despesa (Saída)';
@@ -1603,10 +1741,11 @@
       document.getElementById('lancDescricao').value = item.Descricao || '';
       document.getElementById('lancCentroCusto').value = item.Centro_Custo || 'Geral';
       document.getElementById('lancVencimento').value = item.Data_Vencimento || '';
+      document.getElementById('lancDataRealizacao').value = extrairDataRealizacao(item.Observacoes);
       document.getElementById('lancDataPagamento').value = isPago ? (item.Data_Pagamento || '') : '';
       document.getElementById('lancStatus').value = isPago ? 'Pago' : 'Pendente';
       document.getElementById('lancForma').value = item.Forma_Pagto || 'PIX';
-      document.getElementById('lancObservacoes').value = item.Observacoes || '';
+      document.getElementById('lancObservacoes').value = limparTagRealizacao(item.Observacoes);
 
       atualizarPreviewLancamento();
       document.getElementById('tituloModalLanc').innerText = `Editar ${item.Tipo}: ${item.Descricao}`;
@@ -1641,11 +1780,9 @@
       const elNovoSaldo = document.getElementById('abatUiNovoSaldo');
 
       elNovoSaldo.innerText = formatarMoeda(novoSaldo);
-      if (novoSaldo <= 0 || valorDigitado <= 0) {
-        elNovoSaldo.className = 'text-base text-rose-600 font-bold';
-      } else {
-        elNovoSaldo.className = 'text-base text-emerald-600 font-bold';
-      }
+      elNovoSaldo.className = (novoSaldo <= 0 || valorDigitado <= 0)
+        ? 'text-base text-rose-600 font-bold'
+        : 'text-base text-emerald-600 font-bold';
     }
 
     async function salvarAbatimentoModal(e) {
@@ -1756,20 +1893,22 @@
 
       const status = document.getElementById('lancStatus').value;
       const venc = document.getElementById('lancVencimento').value;
+      const dataReal = document.getElementById('lancDataRealizacao').value.trim();
       const dataPagtoInformada = document.getElementById('lancDataPagamento').value.trim();
       const dataPagtoFinal = status === 'Pago'
         ? (dataPagtoInformada || venc)
         : (dataPagtoInformada || '');
 
-      const obsBase = (document.getElementById('lancObservacoes').value || '').trim();
+      const obsBase = limparTagRealizacao(document.getElementById('lancObservacoes').value || '');
       const detalhesAjuste = [];
       if (juros > 0) detalhesAjuste.push(`Juros: +${formatarMoeda(juros)}`);
       if (desconto > 0) detalhesAjuste.push(`Desconto: -${formatarMoeda(desconto)}`);
       if (juros > 0 || desconto > 0) detalhesAjuste.push(`Base: ${formatarMoeda(valorBase)}`);
 
-      const obsFinal = detalhesAjuste.length
-        ? `${obsBase ? obsBase + ' | ' : ''}${detalhesAjuste.join(' • ')}`
-        : obsBase;
+      const partesObs = [];
+      if (dataReal) partesObs.push(`[Realizado: ${dataReal}]`);
+      if (obsBase) partesObs.push(obsBase);
+      if (detalhesAjuste.length) partesObs.push(detalhesAjuste.join(' • '));
 
       const dados = {
         ID: idExistente || undefined,
@@ -1783,7 +1922,7 @@
         Data_Pagamento: dataPagtoFinal,
         Status: status,
         Forma_Pagto: document.getElementById('lancForma').value,
-        Observacoes: obsFinal
+        Observacoes: partesObs.join(' | ')
       };
 
       const acao = idExistente ? 'editar_lancamento' : 'adicionar_lancamento';
