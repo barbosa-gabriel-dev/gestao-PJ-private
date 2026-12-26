@@ -349,6 +349,21 @@
       <form id="formLancamento" onsubmit="salvarLancamento(event)" class="space-y-3 text-sm">
         <input type="hidden" id="lancId" value="">
 
+        <!-- Templates Rápidos de Lançamento (Sincronizados na Planilha) -->
+        <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="selectTemplateLanc" class="text-xs font-semibold text-slate-700">
+              <i class="fa-solid fa-bolt text-amber-500 mr-1"></i> Template Rápido (Pré-preencher)
+            </label>
+            <button type="button" onclick="abrirModalGerenciarTemplates()" class="text-xs text-blue-600 hover:underline font-medium">
+              Gerenciar templates
+            </button>
+          </div>
+          <select id="selectTemplateLanc" onchange="aplicarTemplateSelecionado()" class="w-full border rounded-lg px-3 py-2 bg-white text-sm">
+            <option value="">-- Selecionar template (opcional) --</option>
+          </select>
+        </div>
+
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Tipo</label>
@@ -451,6 +466,92 @@
           <button type="submit" id="btnSubmitLanc" class="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium">Salvar na Planilha</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: GERENCIAR TEMPLATES DE LANÇAMENTO ================= -->
+  <div id="modalTemplatesLanc" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-xl max-w-lg w-full p-6 shadow-xl space-y-4 my-8">
+      <div class="flex justify-between items-center border-b pb-3">
+        <div>
+          <h3 class="font-bold text-lg">Templates de Lançamento</h3>
+          <p class="text-xs text-slate-500">Sincronizados na aba Templates_Lanc do Google Sheets</p>
+        </div>
+        <button onclick="fecharModal('modalTemplatesLanc')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+      </div>
+
+      <form id="formTemplateLanc" onsubmit="salvarTemplateLanc(event)" class="space-y-3 text-sm border-b pb-4">
+        <input type="hidden" id="tplId" value="">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Nome do Template</label>
+            <input type="text" id="tplNome" required placeholder="Ex: Entrega ML" class="w-full border rounded-lg px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Tipo</label>
+            <select id="tplTipo" onchange="popularCategoriasTemplate()" required class="w-full border rounded-lg px-3 py-2">
+              <option value="Entrada">Entrada (Receita)</option>
+              <option value="Saída">Saída (Despesa)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Descrição do Lançamento</label>
+            <input type="text" id="tplDescricao" required placeholder="Ex: Entrega Mercado Livre" class="w-full border rounded-lg px-3 py-2">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Valor Padrão (R$)</label>
+            <input type="number" step="0.01" min="0" id="tplValor" required placeholder="390.00" class="w-full border rounded-lg px-3 py-2">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Categoria</label>
+            <select id="tplCategoria" class="w-full border rounded-lg px-3 py-2"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Centro de Custo</label>
+            <input type="text" id="tplCentro" value="Geral" class="w-full border rounded-lg px-3 py-2">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Forma Pagto</label>
+            <select id="tplForma" class="w-full border rounded-lg px-3 py-2">
+              <option value="PIX">PIX</option>
+              <option value="Boleto">Boleto</option>
+              <option value="Boleto/PIX">Boleto/PIX</option>
+              <option value="Cartão">Cartão</option>
+              <option value="Dinheiro">Dinheiro</option>
+              <option value="Transferência">Transferência</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Regra de Vencimento</label>
+            <select id="tplRegraVenc" class="w-full border rounded-lg px-3 py-2">
+              <option value="QUINZENA_07_22">Até 15 ➔ 07 próx. mês | ≥15 ➔ 22 próx. mês</option>
+              <option value="HOJE">Hoje</option>
+              <option value="MES_ATUAL_CORTE">Usar marcos do painel (no mês)</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+          <input type="checkbox" id="tplRealizacaoHoje" checked class="rounded text-blue-600">
+          <span>Preencher <strong>Data de Realização</strong> com "hoje" ao aplicar</span>
+        </label>
+
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="resetarFormTemplate()" class="px-3 py-2 rounded-lg border text-slate-600 text-xs">Limpar</button>
+          <button type="submit" id="btnSubmitTpl" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs">Salvar Template</button>
+        </div>
+      </form>
+
+      <div id="listaTemplatesLanc" class="space-y-2 max-h-56 overflow-y-auto text-xs"></div>
     </div>
   </div>
 
@@ -873,11 +974,13 @@
     const STORAGE_KEY_TOKEN = 'fin_pj_api_token';
     const STORAGE_KEY_DIA1 = 'fin_pj_dia_corte_1';
     const STORAGE_KEY_DIA2 = 'fin_pj_dia_corte_2';
+    const STORAGE_KEY_TEMPLATES = 'fin_pj_templates_lanc_v1';
 
     let estado = {
       lancamentos: [],
       categorias: [],
       custos_op: [],
+      templates_lanc: [],
       capital_giro_cdb: [],
       config: []
     };
@@ -1030,6 +1133,20 @@
         estado.lancamentos = json.lancamentos || [];
         estado.categorias = json.categorias || [];
         estado.custos_op = json.custos_op || [];
+        estado.templates_lanc = (json.templates_lanc || []).map(t => ({
+          id: t.ID_Tpl,
+          nome: t.Nome,
+          tipo: t.Tipo,
+          descricao: t.Descricao,
+          valor: Number(t.Valor) || 0,
+          categoria: t.Categoria,
+          centroCusto: t.Centro_Custo || 'Geral',
+          formaPagto: t.Forma_Pagto || 'PIX',
+          regraVenc: t.Regra_Venc || 'QUINZENA_07_22',
+          realizacaoHoje: String(t.Realizacao_Hoje).toLowerCase() === 'sim'
+        }));
+        localStorage.setItem(STORAGE_KEY_TEMPLATES, JSON.stringify(estado.templates_lanc));
+
         estado.capital_giro_cdb = json.capital_giro_cdb || [];
         estado.config = json.config || [];
 
@@ -1096,6 +1213,168 @@
       }, 0);
     }
 
+    // ==================== TEMPLATES (SINCRONIZADOS NO SHEETS) ====================
+    function carregarTemplates() {
+      if (estado.templates_lanc && estado.templates_lanc.length) {
+        return estado.templates_lanc;
+      }
+      try {
+        const bruto = localStorage.getItem(STORAGE_KEY_TEMPLATES);
+        const parsed = bruto ? JSON.parse(bruto) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function calcularVencimentoPorRegra(regra, dataBaseStr) {
+      const base = dataBaseStr ? new Date(dataBaseStr + 'T12:00:00') : new Date();
+      const ano = base.getFullYear();
+      const mes = base.getMonth();
+      const dia = base.getDate();
+
+      const formatarData = (y, mZeroIndexed, d) => {
+        const ultimoDia = new Date(y, mZeroIndexed + 1, 0).getDate();
+        const diaFinal = Math.min(d, ultimoDia);
+        return `${y}-${String(mZeroIndexed + 1).padStart(2, '0')}-${String(diaFinal).padStart(2, '0')}`;
+      };
+
+      if (regra === 'HOJE') return formatarData(ano, mes, dia);
+
+      const [dia1, dia2] = obterDiasCorte();
+      if (regra === 'MES_ATUAL_CORTE') {
+        return formatarData(ano, mes, dia < 15 ? dia1 : dia2);
+      }
+
+      const proxAno = mes === 11 ? ano + 1 : ano;
+      const proxMes = mes === 11 ? 0 : mes + 1;
+      const diaAlvo = dia < 15 ? 7 : 22;
+      return formatarData(proxAno, proxMes, diaAlvo);
+    }
+
+    function popularSelectTemplates(tipoFiltro = null) {
+      const sel = document.getElementById('selectTemplateLanc');
+      if (!sel) return;
+      const templates = carregarTemplates().filter(t => !tipoFiltro || t.tipo === tipoFiltro);
+      sel.innerHTML = `<option value="">-- Selecionar template (opcional) --</option>` +
+        templates.map(t => `<option value="${t.id}">${t.nome} (${t.tipo} • ${formatarMoeda(t.valor)})</option>`).join('');
+    }
+
+    function aplicarTemplateSelecionado() {
+      const id = document.getElementById('selectTemplateLanc').value;
+      if (!id) return;
+      const tpl = carregarTemplates().find(t => String(t.id) === String(id));
+      if (!tpl) return;
+
+      const hojeStr = new Date().toISOString().slice(0, 10);
+      document.getElementById('lancTipo').value = tpl.tipo;
+      atualizarSelectCategorias(tpl.categoria);
+
+      document.getElementById('lancValor').value = Number(tpl.valor) || 0;
+      document.getElementById('lancDescricao').value = tpl.descricao || tpl.nome;
+      document.getElementById('lancCentroCusto').value = tpl.centroCusto || 'Geral';
+      document.getElementById('lancForma').value = tpl.formaPagto || 'PIX';
+      document.getElementById('lancDataRealizacao').value = tpl.realizacaoHoje ? hojeStr : '';
+      document.getElementById('lancVencimento').value = calcularVencimentoPorRegra(tpl.regraVenc || 'QUINZENA_07_22', hojeStr);
+
+      atualizarPreviewLancamento();
+    }
+
+    function abrirModalGerenciarTemplates() {
+      resetarFormTemplate();
+      renderizarListaTemplates();
+      document.getElementById('modalTemplatesLanc').classList.remove('hidden');
+    }
+
+    function resetarFormTemplate() {
+      document.getElementById('formTemplateLanc').reset();
+      document.getElementById('tplId').value = '';
+      document.getElementById('tplTipo').value = document.getElementById('lancTipo').value || 'Entrada';
+      document.getElementById('tplCentro').value = 'Geral';
+      document.getElementById('tplRegraVenc').value = 'QUINZENA_07_22';
+      document.getElementById('tplRealizacaoHoje').checked = true;
+      popularCategoriasTemplate();
+    }
+
+    function popularCategoriasTemplate(selecionada = null) {
+      const tipo = document.getElementById('tplTipo').value;
+      const sel = document.getElementById('tplCategoria');
+      const cats = (estado.categorias || []).filter(c => c.Tipo_Fluxo === tipo);
+      sel.innerHTML = cats.map(c => `<option value="${c.Nome_Categoria}">${c.Nome_Categoria}</option>`).join('');
+      if (selecionada) sel.value = selecionada;
+    }
+
+    async function salvarTemplateLanc(e) {
+      e.preventDefault();
+      const idExistente = document.getElementById('tplId').value.trim();
+      const dados = {
+        ID_Tpl: idExistente || undefined,
+        Nome: document.getElementById('tplNome').value.trim(),
+        Tipo: document.getElementById('tplTipo').value,
+        Descricao: document.getElementById('tplDescricao').value.trim(),
+        Valor: parseFloat(document.getElementById('tplValor').value) || 0,
+        Categoria: document.getElementById('tplCategoria').value,
+        Centro_Custo: document.getElementById('tplCentro').value.trim() || 'Geral',
+        Forma_Pagto: document.getElementById('tplForma').value,
+        Regra_Venc: document.getElementById('tplRegraVenc').value,
+        Realizacao_Hoje: document.getElementById('tplRealizacaoHoje').checked
+      };
+
+      const btn = document.getElementById('btnSubmitTpl');
+      const ok = await enviarPost({ acao: 'salvar_template_lanc', dados }, btn, 'Salvando...');
+      if (ok) {
+        renderizarListaTemplates();
+        popularSelectTemplates(document.getElementById('lancTipo').value);
+        resetarFormTemplate();
+      }
+    }
+
+    function editarTemplateLanc(id) {
+      const tpl = carregarTemplates().find(t => String(t.id) === String(id));
+      if (!tpl) return;
+      document.getElementById('tplId').value = tpl.id;
+      document.getElementById('tplNome').value = tpl.nome;
+      document.getElementById('tplTipo').value = tpl.tipo;
+      popularCategoriasTemplate(tpl.categoria);
+      document.getElementById('tplDescricao').value = tpl.descricao;
+      document.getElementById('tplValor').value = tpl.valor;
+      document.getElementById('tplCentro').value = tpl.centroCusto || 'Geral';
+      document.getElementById('tplForma').value = tpl.formaPagto || 'PIX';
+      document.getElementById('tplRegraVenc').value = tpl.regraVenc || 'QUINZENA_07_22';
+      document.getElementById('tplRealizacaoHoje').checked = Boolean(tpl.realizacaoHoje);
+    }
+
+    async function excluirTemplateLanc(id) {
+      if (!confirm('Excluir este template da planilha?')) return;
+      const ok = await enviarPost({ acao: 'excluir_template_lanc', id }, null, 'Removendo...');
+      if (ok) {
+        renderizarListaTemplates();
+        popularSelectTemplates(document.getElementById('lancTipo').value);
+      }
+    }
+
+    function renderizarListaTemplates() {
+      const lista = carregarTemplates();
+      const el = document.getElementById('listaTemplatesLanc');
+      if (!lista.length) {
+        el.innerHTML = `<p class="text-slate-400 text-center py-3">Nenhum template cadastrado.</p>`;
+        return;
+      }
+      el.innerHTML = lista.map(t => `
+        <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+          <div>
+            <div class="font-bold text-slate-800">${t.nome} <span class="text-[10px] px-1.5 py-0.5 rounded ${t.tipo === 'Entrada' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${t.tipo}</span></div>
+            <div class="text-slate-500">${t.descricao} • ${formatarMoeda(t.valor)} • ${t.regraVenc === 'QUINZENA_07_22' ? '07/22 próx. mês' : t.regraVenc}</div>
+          </div>
+          <div class="flex gap-1.5 shrink-0">
+            <button type="button" onclick="editarTemplateLanc('${t.id}')" class="text-blue-600 hover:bg-blue-50 px-2 py-1 rounded"><i class="fa-solid fa-pen"></i></button>
+            <button type="button" onclick="excluirTemplateLanc('${t.id}')" class="text-rose-600 hover:bg-rose-50 px-2 py-1 rounded"><i class="fa-solid fa-trash"></i></button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ==================== VISÃO GERAL & CDB ====================
     function atualizarVisaoGeral() {
       const mesFiltro = document.getElementById('filtroMes').value;
       const hojeStr = new Date().toISOString().slice(0, 10);
@@ -1719,6 +1998,7 @@
       if (categoriaSelecionada) {
         select.value = categoriaSelecionada;
       }
+      popularSelectTemplates(tipo);
     }
 
     function atualizarPreviewLancamento() {
@@ -1764,6 +2044,7 @@
       document.getElementById('lancStatus').value = 'Pendente';
       document.getElementById('tituloModalLanc').innerText = tipoPadrao === 'Entrada' ? 'Nova Receita (Entrada)' : 'Nova Despesa (Saída)';
       atualizarSelectCategorias();
+      document.getElementById('selectTemplateLanc').value = '';
       atualizarPreviewLancamento();
       document.getElementById('modalLancamento').classList.remove('hidden');
     }
@@ -1780,6 +2061,7 @@
       document.getElementById('lancId').value = item.ID;
       document.getElementById('lancTipo').value = item.Tipo || 'Saída';
       atualizarSelectCategorias(item.Categoria);
+      document.getElementById('selectTemplateLanc').value = '';
 
       document.getElementById('lancValor').value = Number(item.Valor) || 0;
       document.getElementById('lancJuros').value = '0';
