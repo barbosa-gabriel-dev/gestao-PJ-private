@@ -267,10 +267,14 @@
     <section id="sec-custos" class="hidden space-y-4">
       <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap justify-between items-center gap-3">
         <div>
-          <h2 class="font-bold text-slate-800">Matriz de Custos Operacionais Recorrentes</h2>
-          <p class="text-xs text-slate-500">Cadastre despesas fixas (aluguel, DAS, sistemas) para lançá-las com 1 clique todo mês.</p>
+          <h2 class="font-bold text-slate-800">Matriz de Custos Operacionais Recorrentes & Parcelados</h2>
+          <p class="text-xs text-slate-500">Cadastre despesas fixas ou parcelamentos (ex.: 10x ou 12x). Ao encerrar o último mês, o item é desativado automaticamente.</p>
         </div>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="filtroStatusCustos" onchange="renderizarTabelaCustos()" class="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+            <option value="ATIVOS">Apenas Ativos</option>
+            <option value="TODOS">Todos (Inclui Encerrados)</option>
+          </select>
           <button onclick="gerarCustosMesAtual(this)" class="bg-amber-500 hover:bg-amber-600 text-white px-3 py-2 rounded-lg text-sm font-medium">
             <i class="fa-solid fa-bolt mr-1"></i> Lançar Fixos no Mês Atual
           </button>
@@ -734,7 +738,7 @@
         <input type="hidden" id="copId" value="">
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">Descrição do Custo Fixo</label>
-          <input type="text" id="copDescricao" required placeholder="Ex: Contador, Internet, DAS..." class="w-full border rounded-lg px-3 py-2">
+          <input type="text" id="copDescricao" required placeholder="Ex: Acordo Cooperativa, Cota Capital..." class="w-full border rounded-lg px-3 py-2">
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
@@ -744,6 +748,19 @@
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Dia do Vencimento (1-31)</label>
             <input type="number" min="1" max="31" id="copDia" required placeholder="10" class="w-full border rounded-lg px-3 py-2">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Modalidade</label>
+            <select id="copTipo" onchange="alternarCampoParcelasCusto()" class="w-full border rounded-lg px-3 py-2">
+              <option value="Fixo">Fixo (Recorrente)</option>
+              <option value="Parcelado">Parcelado (Nº de Meses)</option>
+            </select>
+          </div>
+          <div id="blocoCopParcelas" class="hidden">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Nº de Parcelas (Meses)</label>
+            <input type="number" min="1" max="120" id="copParcelas" value="10" placeholder="Ex: 10 ou 12" class="w-full border rounded-lg px-3 py-2">
           </div>
         </div>
         <div>
@@ -759,7 +776,7 @@
             <label class="block text-xs font-semibold text-slate-600 mb-1">Ativo (Gerar no Mês?)</label>
             <select id="copAtivo" class="w-full border rounded-lg px-3 py-2">
               <option value="Sim">Sim (Ativo)</option>
-              <option value="Não">Não (Pausado)</option>
+              <option value="Não">Não (Encerrado/Pausado)</option>
             </select>
           </div>
         </div>
@@ -904,6 +921,18 @@
 
     function limparTagRealizacao(obs) {
       return String(obs || '').replace(/\[Realizado:\s*\d{4}-\d{2}-\d{2}\]\s*\|?\s*/g, '').trim();
+    }
+
+    function extrairTotalParcelasCusto(tipoCusto) {
+      const m = String(tipoCusto || '').match(/Parcelado\s*\((\d+)x\)/i);
+      return m ? (parseInt(m[1], 10) || 1) : 0;
+    }
+
+    function alternarCampoParcelasCusto() {
+      const tipo = document.getElementById('copTipo').value;
+      const bloco = document.getElementById('blocoCopParcelas');
+      if (tipo === 'Parcelado') bloco.classList.remove('hidden');
+      else bloco.classList.add('hidden');
     }
 
     function obterDiasCorte() {
@@ -1588,20 +1617,37 @@
 
     function renderizarTabelaCustos() {
       const tbody = document.getElementById('tabelaCustosBody');
-      if (!estado.custos_op.length) {
-        tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-400">Nenhum custo operacional cadastrado.</td></tr>`;
+      const filtroStatus = document.getElementById('filtroStatusCustos') ? document.getElementById('filtroStatusCustos').value : 'ATIVOS';
+
+      const lista = (estado.custos_op || []).filter(c => {
+        const ativoSim = String(c.Ativo).toLowerCase() === 'sim';
+        if (filtroStatus === 'ATIVOS') return ativoSim;
+        return true;
+      });
+
+      if (!lista.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-400">Nenhum custo operacional para este filtro.</td></tr>`;
         return;
       }
-      tbody.innerHTML = estado.custos_op.map(c => {
+
+      tbody.innerHTML = lista.map(c => {
         const ativoSim = String(c.Ativo).toLowerCase() === 'sim';
+        const totalParc = extrairTotalParcelasCusto(c.Tipo_Custo);
+        const sufixoId = "-" + c.ID_Custo;
+        const parcelasGeradas = (estado.lancamentos || []).filter(l => String(l.ID).startsWith("FIX-") && String(l.ID).endsWith(sufixoId)).length;
+
+        const badgeParc = totalParc > 0
+          ? `<span class="ml-1.5 px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[10px] font-bold">Parcelado ${parcelasGeradas}/${totalParc}x</span>`
+          : '';
+
         const badgeAtivo = ativoSim
           ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">Sim</span>`
-          : `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-200 text-slate-600">Não (Pausado)</span>`;
+          : `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-200 text-slate-600">Encerrado / Não</span>`;
 
         return `
           <tr class="hover:bg-slate-50">
             <td class="py-3 px-4 font-bold text-slate-700">Todo dia ${c.Dia_Vencimento}</td>
-            <td class="py-3 px-4 font-medium text-slate-800">${c.Descricao}</td>
+            <td class="py-3 px-4 font-medium text-slate-800">${c.Descricao}${badgeParc}</td>
             <td class="py-3 px-4 text-slate-600">${c.Categoria}</td>
             <td class="py-3 px-4 text-slate-500">${c.Centro_Custo}</td>
             <td class="py-3 px-4 font-semibold text-rose-600">${formatarMoeda(c.Valor_Base)}</td>
@@ -1824,7 +1870,10 @@
       document.getElementById('formCustoOp').reset();
       document.getElementById('copId').value = '';
       document.getElementById('copCentro').value = 'Operacional';
+      document.getElementById('copTipo').value = 'Fixo';
+      document.getElementById('copParcelas').value = '10';
       document.getElementById('copAtivo').value = 'Sim';
+      alternarCampoParcelasCusto();
       document.getElementById('tituloModalCustoOp').innerText = 'Cadastrar Custo Fixo Mensal';
       document.getElementById('modalCustoOp').classList.remove('hidden');
     }
@@ -1837,13 +1886,17 @@
       btn.disabled = false;
       btn.innerText = 'Salvar Alterações';
 
+      const totalParc = extrairTotalParcelasCusto(item.Tipo_Custo);
       document.getElementById('copId').value = item.ID_Custo;
       document.getElementById('copDescricao').value = item.Descricao || '';
       document.getElementById('copValor').value = Number(item.Valor_Base) || 0;
       document.getElementById('copDia').value = Number(item.Dia_Vencimento) || 10;
+      document.getElementById('copTipo').value = totalParc > 0 ? 'Parcelado' : 'Fixo';
+      document.getElementById('copParcelas').value = totalParc || 10;
       document.getElementById('copCategoria').value = item.Categoria || '';
       document.getElementById('copCentro').value = item.Centro_Custo || 'Operacional';
       document.getElementById('copAtivo').value = String(item.Ativo).toLowerCase() === 'não' ? 'Não' : 'Sim';
+      alternarCampoParcelasCusto();
 
       document.getElementById('tituloModalCustoOp').innerText = `Editar Custo Fixo: ${item.Descricao}`;
       document.getElementById('modalCustoOp').classList.remove('hidden');
@@ -1956,6 +2009,8 @@
         Descricao: document.getElementById('copDescricao').value,
         Valor_Base: parseFloat(document.getElementById('copValor').value),
         Dia_Vencimento: parseInt(document.getElementById('copDia').value),
+        Tipo_Custo: document.getElementById('copTipo').value,
+        Total_Parcelas: parseInt(document.getElementById('copParcelas').value, 10) || 1,
         Categoria: document.getElementById('copCategoria').value,
         Centro_Custo: document.getElementById('copCentro').value,
         Ativo: document.getElementById('copAtivo').value
