@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
   <title>Gestão PJ</title>
   <!-- PWA Meta Tags (PJ) -->
   <meta name="theme-color" content="#0f172a">
@@ -12,8 +13,8 @@
   <link rel="manifest" href="./manifest.json">
   <!-- Tailwind CSS & Chart.js via CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
   <style>
     body { background-color: #f1f5f9; font-family: 'Inter', system-ui, sans-serif; }
     .tab-active { border-bottom: 3px solid #2563eb; color: #ffffff; font-weight: 600; }
@@ -533,7 +534,7 @@
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Regra de Vencimento</label>
             <select id="tplRegraVenc" class="w-full border rounded-lg px-3 py-2">
-              <option value="QUINZENA_07_22">Até 15 ➔ 07 próx. mês | ≥15 ➔ 22 próx. mês</option>
+              <option value="QUINZENA_07_22">Dia 1 a 14 ➔ 07 próx. mês | Dia 15+ ➔ 22 próx. mês</option>
               <option value="HOJE">Hoje</option>
               <option value="MES_ATUAL_CORTE">Usar marcos do painel (no mês)</option>
             </select>
@@ -992,10 +993,97 @@
     let saldoCdbAtualGlobal = 0;
     let selecionadosLote = new Set();
 
+    function escapeHtml(valor) {
+      return String(valor === null || valor === undefined ? '' : valor)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function obterDataLocalISO(data = new Date()) {
+      const ano = data.getFullYear();
+      const mes = String(data.getMonth() + 1).padStart(2, '0');
+      const dia = String(data.getDate()).padStart(2, '0');
+      return `${ano}-${mes}-${dia}`;
+    }
+
+    function obterMesLocalISO(data = new Date()) {
+      return obterDataLocalISO(data).slice(0, 7);
+    }
+
+    function validarUrlAppsScript(urlStr) {
+      try {
+        const parsed = new URL(urlStr);
+        return parsed.protocol === 'https:' &&
+          parsed.hostname === 'script.google.com' &&
+          parsed.pathname.startsWith('/macros/s/');
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function configurarDelegacaoEventos() {
+      const tbodyLanc = document.getElementById('tabelaLancamentosBody');
+      if (tbodyLanc) {
+        tbodyLanc.addEventListener('change', (e) => {
+          const chk = e.target.closest('.check-lote-pendente');
+          if (chk) {
+            alternarSelecaoLote(chk.dataset.id, chk.checked);
+          }
+        });
+        tbodyLanc.addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-action]');
+          if (!btn) return;
+          const id = btn.dataset.id;
+          const action = btn.dataset.action;
+          if (action === 'baixar') baixarConta(id, btn);
+          else if (action === 'abater') abrirModalAbatimento(id);
+          else if (action === 'editar') abrirModalEdicao(id);
+          else if (action === 'excluir') excluirConta(id, btn);
+        });
+      }
+
+      const tbodyCustos = document.getElementById('tabelaCustosBody');
+      if (tbodyCustos) {
+        tbodyCustos.addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-action]');
+          if (!btn) return;
+          const id = btn.dataset.id;
+          if (btn.dataset.action === 'editar-custo') abrirModalEdicaoCustoOp(id);
+          else if (btn.dataset.action === 'excluir-custo') excluirCustoOp(id, btn);
+        });
+      }
+
+      const tbodyCat = document.getElementById('tabelaCategoriasBody');
+      if (tbodyCat) {
+        tbodyCat.addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-action]');
+          if (!btn) return;
+          const id = btn.dataset.id;
+          if (btn.dataset.action === 'editar-cat') abrirModalEdicaoCategoria(id);
+          else if (btn.dataset.action === 'excluir-cat') excluirCategoria(id, btn);
+        });
+      }
+
+      const listaTpl = document.getElementById('listaTemplatesLanc');
+      if (listaTpl) {
+        listaTpl.addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-action]');
+          if (!btn) return;
+          const id = btn.dataset.id;
+          if (btn.dataset.action === 'editar-tpl') editarTemplateLanc(id);
+          else if (btn.dataset.action === 'excluir-tpl') excluirTemplateLanc(id);
+        });
+      }
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
-      const hoje = new Date();
-      const mesAtual = hoje.toISOString().slice(0, 7);
-      const hojeStr = hoje.toISOString().slice(0, 10);
+      configurarDelegacaoEventos();
+
+      const mesAtual = obterMesLocalISO();
+      const hojeStr = obterDataLocalISO();
       document.getElementById('filtroMes').value = mesAtual;
       document.getElementById('lancVencimento').value = hojeStr;
       document.getElementById('lancDataPagamento').value = '';
@@ -1091,15 +1179,23 @@
       const d2 = parseInt(document.getElementById('cfgDiaCorte2').value, 10) || 22;
 
       if (!url || !token) return alert('Preencha a URL do Web App e o PIN.');
+      if (!validarUrlAppsScript(url)) {
+        return alert('URL inválida. Informe uma URL HTTPS do Google Apps Script (https://script.google.com/macros/s/.../exec).');
+      }
+
+      const urlAnterior = localStorage.getItem(STORAGE_KEY_URL) || '';
+      const tokenAnterior = localStorage.getItem(STORAGE_KEY_TOKEN) || '';
+      const credenciaisMudaram = (url !== urlAnterior) || (token !== tokenAnterior);
+
       localStorage.setItem(STORAGE_KEY_URL, url);
       localStorage.setItem(STORAGE_KEY_TOKEN, token);
       localStorage.setItem(STORAGE_KEY_DIA1, String(Math.min(31, Math.max(1, d1))));
       localStorage.setItem(STORAGE_KEY_DIA2, String(Math.min(31, Math.max(1, d2))));
       fecharModal('modalConfig');
-      if (estado.lancamentos.length) {
-        atualizarVisaoGeral();
-      } else {
+      if (credenciaisMudaram || !estado.lancamentos.length) {
         carregarDados();
+      } else {
+        atualizarVisaoGeral();
       }
     }
 
@@ -1117,10 +1213,19 @@
       const url = localStorage.getItem(STORAGE_KEY_URL);
       const token = localStorage.getItem(STORAGE_KEY_TOKEN);
       if (!url || !token) return abrirModalConfig();
+      if (!validarUrlAppsScript(url)) {
+        document.getElementById('statusConexao').innerText = 'URL da API inválida';
+        return abrirModalConfig();
+      }
 
       mostrarLoading(true, 'Carregando dados da planilha...');
       try {
-        const res = await fetch(`${url}?acao=resumo_completo&token=${encodeURIComponent(token)}`);
+        // Envia token no corpo via POST para não expô-lo na query string/histórico
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ acao: 'resumo_completo', token })
+        });
         const json = await res.json();
 
         if (json.status !== 'sucesso') {
@@ -1171,6 +1276,10 @@
 
       const url = localStorage.getItem(STORAGE_KEY_URL);
       const token = localStorage.getItem(STORAGE_KEY_TOKEN);
+      if (!url || !token || !validarUrlAppsScript(url)) {
+        abrirModalConfig();
+        return false;
+      }
       payload.token = token;
 
       emProcessamento = true;
@@ -1257,7 +1366,7 @@
       if (!sel) return;
       const templates = carregarTemplates().filter(t => !tipoFiltro || t.tipo === tipoFiltro);
       sel.innerHTML = `<option value="">-- Selecionar template (opcional) --</option>` +
-        templates.map(t => `<option value="${t.id}">${t.nome} (${t.tipo} • ${formatarMoeda(t.valor)})</option>`).join('');
+        templates.map(t => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.nome)} (${escapeHtml(t.tipo)} • ${escapeHtml(formatarMoeda(t.valor))})</option>`).join('');
     }
 
     function aplicarTemplateSelecionado() {
@@ -1266,7 +1375,7 @@
       const tpl = carregarTemplates().find(t => String(t.id) === String(id));
       if (!tpl) return;
 
-      const hojeStr = new Date().toISOString().slice(0, 10);
+      const hojeStr = obterDataLocalISO();
       document.getElementById('lancTipo').value = tpl.tipo;
       atualizarSelectCategorias(tpl.categoria);
 
@@ -1300,7 +1409,7 @@
       const tipo = document.getElementById('tplTipo').value;
       const sel = document.getElementById('tplCategoria');
       const cats = (estado.categorias || []).filter(c => c.Tipo_Fluxo === tipo);
-      sel.innerHTML = cats.map(c => `<option value="${c.Nome_Categoria}">${c.Nome_Categoria}</option>`).join('');
+      sel.innerHTML = cats.map(c => `<option value="${escapeHtml(c.Nome_Categoria)}">${escapeHtml(c.Nome_Categoria)}</option>`).join('');
       if (selecionada) sel.value = selecionada;
     }
 
@@ -1363,12 +1472,12 @@
       el.innerHTML = lista.map(t => `
         <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-lg p-2.5">
           <div>
-            <div class="font-bold text-slate-800">${t.nome} <span class="text-[10px] px-1.5 py-0.5 rounded ${t.tipo === 'Entrada' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${t.tipo}</span></div>
-            <div class="text-slate-500">${t.descricao} • ${formatarMoeda(t.valor)} • ${t.regraVenc === 'QUINZENA_07_22' ? '07/22 próx. mês' : t.regraVenc}</div>
+            <div class="font-bold text-slate-800">${escapeHtml(t.nome)} <span class="text-[10px] px-1.5 py-0.5 rounded ${t.tipo === 'Entrada' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${escapeHtml(t.tipo)}</span></div>
+            <div class="text-slate-500">${escapeHtml(t.descricao)} • ${escapeHtml(formatarMoeda(t.valor))} • ${escapeHtml(t.regraVenc === 'QUINZENA_07_22' ? '07/22 próx. mês' : t.regraVenc)}</div>
           </div>
           <div class="flex gap-1.5 shrink-0">
-            <button type="button" onclick="editarTemplateLanc('${t.id}')" class="text-blue-600 hover:bg-blue-50 px-2 py-1 rounded"><i class="fa-solid fa-pen"></i></button>
-            <button type="button" onclick="excluirTemplateLanc('${t.id}')" class="text-rose-600 hover:bg-rose-50 px-2 py-1 rounded"><i class="fa-solid fa-trash"></i></button>
+            <button type="button" data-action="editar-tpl" data-id="${escapeHtml(t.id)}" class="text-blue-600 hover:bg-blue-50 px-2 py-1 rounded"><i class="fa-solid fa-pen"></i></button>
+            <button type="button" data-action="excluir-tpl" data-id="${escapeHtml(t.id)}" class="text-rose-600 hover:bg-rose-50 px-2 py-1 rounded"><i class="fa-solid fa-trash"></i></button>
           </div>
         </div>
       `).join('');
@@ -1377,7 +1486,7 @@
     // ==================== VISÃO GERAL & CDB ====================
     function atualizarVisaoGeral() {
       const mesFiltro = document.getElementById('filtroMes').value;
-      const hojeStr = new Date().toISOString().slice(0, 10);
+      const hojeStr = obterDataLocalISO();
 
       const lancMes = estado.lancamentos.filter(l => {
         const dataRef = String(l.Data_Vencimento || l.Data_Competencia || '');
@@ -1463,15 +1572,15 @@
           <div class="flex flex-wrap justify-between items-center gap-2 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
             <div>
               <div class="flex items-center gap-2">
-                <span class="font-mono font-semibold text-slate-700">${m.Data_Aporte || '-'}</span>
-                <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase ${corBadge}">${m.Tipo_Mov || 'Movimento'}</span>
-                ${m.Mes_Origem ? `<span class="text-[11px] text-slate-400">Ref: ${m.Mes_Origem}</span>` : ''}
+                <span class="font-mono font-semibold text-slate-700">${escapeHtml(m.Data_Aporte || '-')}</span>
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase ${corBadge}">${escapeHtml(m.Tipo_Mov || 'Movimento')}</span>
+                ${m.Mes_Origem ? `<span class="text-[11px] text-slate-400">Ref: ${escapeHtml(m.Mes_Origem)}</span>` : ''}
               </div>
-              <div class="text-slate-700 font-medium mt-0.5">${m.Descricao || '-'}</div>
-              ${m.Observacoes ? `<div class="text-[11px] text-slate-400">${m.Observacoes}</div>` : ''}
+              <div class="text-slate-700 font-medium mt-0.5">${escapeHtml(m.Descricao || '-')}</div>
+              ${m.Observacoes ? `<div class="text-[11px] text-slate-400">${escapeHtml(m.Observacoes)}</div>` : ''}
             </div>
             <span class="font-bold whitespace-nowrap ${isSaidaCdb ? 'text-amber-700' : 'text-emerald-700'}">
-              ${isSaidaCdb ? '- ' : '+ '}${formatarMoeda(m.Valor)}
+              ${isSaidaCdb ? '- ' : '+ '}${escapeHtml(formatarMoeda(m.Valor))}
             </span>
           </div>
         `;
@@ -1483,7 +1592,7 @@
         return alert('Não há saldo real positivo no caixa deste mês para guardar em CDB.');
       }
       const mesFiltro = document.getElementById('filtroMes').value;
-      const hojeStr = new Date().toISOString().slice(0, 10);
+      const hojeStr = obterDataLocalISO();
 
       document.getElementById('formGuardarCdb').reset();
       document.getElementById('cdbSubtituloMes').innerText = `Competência de origem: ${mesFiltro}`;
@@ -1534,7 +1643,7 @@
         return alert('Não há saldo disponível no CDB para resgatar.');
       }
       const mesFiltro = document.getElementById('filtroMes').value;
-      const hojeStr = new Date().toISOString().slice(0, 10);
+      const hojeStr = obterDataLocalISO();
 
       document.getElementById('formResgatarCdb').reset();
       document.getElementById('rsgSubtituloMes').innerText = `Lançar entrada no mês: ${mesFiltro}`;
@@ -1581,7 +1690,7 @@
     }
 
     function abrirModalRendimentoCdb() {
-      const hojeStr = new Date().toISOString().slice(0, 10);
+      const hojeStr = obterDataLocalISO();
       document.getElementById('formRendimentoCdb').reset();
       document.getElementById('rndSaldoCdbAtual').innerText = formatarMoeda(saldoCdbAtualGlobal);
       document.getElementById('rndTipoOperacao').value = 'Rendimento';
@@ -1714,11 +1823,11 @@
             return `
               <div class="flex justify-between items-center bg-white p-2 rounded border border-slate-200">
                 <div>
-                  <span class="font-mono font-semibold text-slate-700">${dataExib}</span>
+                  <span class="font-mono font-semibold text-slate-700">${escapeHtml(dataExib)}</span>
                   ${ehMarco ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold">Dia ${String(diaR).padStart(2, '0')}</span>` : ''}
-                  <div class="text-slate-600 truncate max-w-[180px]">${r.Descricao}</div>
+                  <div class="text-slate-600 truncate max-w-[180px]">${escapeHtml(r.Descricao)}</div>
                 </div>
-                <span class="font-bold text-emerald-700 whitespace-nowrap">${formatarMoeda(r.Valor)}</span>
+                <span class="font-bold text-emerald-700 whitespace-nowrap">${escapeHtml(formatarMoeda(r.Valor))}</span>
               </div>
             `;
           }).join('')
@@ -1738,12 +1847,12 @@
             return `
               <div class="flex justify-between items-center bg-white p-2 rounded border ${vencido ? 'border-rose-300 bg-rose-50/40' : 'border-slate-200'}">
                 <div>
-                  <span class="font-mono font-semibold ${vencido ? 'text-rose-700' : 'text-slate-700'}">${d.Data_Vencimento || '-'}</span>
+                  <span class="font-mono font-semibold ${vencido ? 'text-rose-700' : 'text-slate-700'}">${escapeHtml(d.Data_Vencimento || '-')}</span>
                   ${ehMarco ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">Marco ${String(diaD).padStart(2, '0')}</span>` : ''}
-                  <span class="ml-1 text-[10px] font-semibold ${pago ? 'text-emerald-600' : (vencido ? 'text-rose-600' : 'text-amber-600')}">(${d.Status})</span>
-                  <div class="text-slate-600 truncate max-w-[180px]">${d.Descricao}</div>
+                  <span class="ml-1 text-[10px] font-semibold ${pago ? 'text-emerald-600' : (vencido ? 'text-rose-600' : 'text-amber-600')}">(${escapeHtml(d.Status)})</span>
+                  <div class="text-slate-600 truncate max-w-[180px]">${escapeHtml(d.Descricao)}</div>
                 </div>
-                <span class="font-bold text-rose-700 whitespace-nowrap">${formatarMoeda(d.Valor)}</span>
+                <span class="font-bold text-rose-700 whitespace-nowrap">${escapeHtml(formatarMoeda(d.Valor))}</span>
               </div>
             `;
           }).join('')
@@ -1761,21 +1870,27 @@
       if (marcado) selecionadosLote.add(String(id));
       else selecionadosLote.delete(String(id));
       atualizarContadorLote();
+      const checkMaster = document.getElementById('checkTodosPendentes');
+      const checks = Array.from(document.querySelectorAll('.check-lote-pendente'));
+      if (checkMaster) {
+        checkMaster.checked = checks.length > 0 && checks.every(c => c.checked);
+      }
     }
 
     function alternarSelecionarTodos(marcado) {
       const checks = document.querySelectorAll('.check-lote-pendente');
       checks.forEach(chk => {
         chk.checked = marcado;
-        if (marcado) selecionadosLote.add(chk.value);
-        else selecionadosLote.delete(chk.value);
+        const id = chk.dataset.id;
+        if (marcado) selecionadosLote.add(id);
+        else selecionadosLote.delete(id);
       });
       atualizarContadorLote();
     }
 
     function abrirModalBaixarLote() {
       if (!selecionadosLote.size) return;
-      const hoje = new Date().toISOString().slice(0, 10);
+      const hoje = obterDataLocalISO();
       const itens = estado.lancamentos.filter(l => selecionadosLote.has(String(l.ID)));
       const soma = itens.reduce((acc, l) => acc + (Number(l.Valor) || 0), 0);
       document.getElementById('loteResumo').innerText = `${itens.length} lançamento(s) • Total: ${formatarMoeda(soma)}`;
@@ -1809,7 +1924,7 @@
       const tipoFiltro = document.getElementById('filtroTipo').value;
       const statusFiltro = document.getElementById('filtroStatus').value;
       const ordem = document.getElementById('ordenarLancamentos').value;
-      const hojeStr = new Date().toISOString().slice(0, 10);
+      const hojeStr = obterDataLocalISO();
 
       const filtrados = estado.lancamentos.filter(l => {
         const dataRef = String(l.Data_Vencimento || l.Data_Competencia || '');
@@ -1834,11 +1949,19 @@
         return String(a.Data_Vencimento || '').localeCompare(String(b.Data_Vencimento || ''));
       });
 
+      // Mantém na seleção em lote apenas itens pendentes visíveis no filtro atual
+      const idsPendentesVisiveis = new Set(
+        filtrados.filter(l => l.Status !== 'Pago').map(l => String(l.ID))
+      );
+      selecionadosLote.forEach(id => {
+        if (!idsPendentesVisiveis.has(id)) selecionadosLote.delete(id);
+      });
+
       const tbody = document.getElementById('tabelaLancamentosBody');
       const checkMaster = document.getElementById('checkTodosPendentes');
-      if (checkMaster) checkMaster.checked = false;
 
       if (!filtrados.length) {
+        if (checkMaster) checkMaster.checked = false;
         tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400">Nenhum lançamento encontrado para este filtro.</td></tr>`;
         atualizarContadorLote();
         return;
@@ -1849,6 +1972,7 @@
         const atrasado = !pago && l.Data_Vencimento && l.Data_Vencimento < hojeStr;
         const dataReal = extrairDataRealizacao(l.Observacoes);
         const obsLimpa = limparTagRealizacao(l.Observacoes);
+        const idEsc = escapeHtml(l.ID);
         const checked = selecionadosLote.has(String(l.ID)) ? 'checked' : '';
 
         const badgeStatus = pago
@@ -1862,28 +1986,28 @@
         return `
           <tr class="hover:bg-slate-50">
             <td class="py-3 px-3 text-center">
-              ${!pago ? `<input type="checkbox" value="${l.ID}" ${checked} onchange="alternarSelecaoLote('${l.ID}', this.checked)" class="check-lote-pendente rounded border-slate-300">` : ''}
+              ${!pago ? `<input type="checkbox" data-id="${idEsc}" ${checked} class="check-lote-pendente rounded border-slate-300">` : ''}
             </td>
             <td class="py-3 px-4 whitespace-nowrap text-xs">
-              <div>Venc: <strong>${l.Data_Vencimento || '-'}</strong></div>
-              ${dataReal ? `<div class="text-blue-700">Realiz: ${dataReal}</div>` : ''}
-              ${pago && l.Data_Pagamento ? `<div class="text-emerald-700">Pagto: ${l.Data_Pagamento}</div>` : ''}
+              <div>Venc: <strong>${escapeHtml(l.Data_Vencimento || '-')}</strong></div>
+              ${dataReal ? `<div class="text-blue-700">Realiz: ${escapeHtml(dataReal)}</div>` : ''}
+              ${pago && l.Data_Pagamento ? `<div class="text-emerald-700">Pagto: ${escapeHtml(l.Data_Pagamento)}</div>` : ''}
             </td>
-            <td class="py-3 px-4">${l.Tipo}</td>
+            <td class="py-3 px-4">${escapeHtml(l.Tipo)}</td>
             <td class="py-3 px-4">
-              <div class="font-medium text-slate-800">${l.Descricao}</div>
-              <div class="text-xs text-slate-400">${l.Centro_Custo || 'Geral'} • ${l.Forma_Pagto || 'PIX'} ${obsLimpa ? '• ' + obsLimpa : ''}</div>
+              <div class="font-medium text-slate-800">${escapeHtml(l.Descricao)}</div>
+              <div class="text-xs text-slate-400">${escapeHtml(l.Centro_Custo || 'Geral')} • ${escapeHtml(l.Forma_Pagto || 'PIX')} ${obsLimpa ? '• ' + escapeHtml(obsLimpa) : ''}</div>
             </td>
-            <td class="py-3 px-4 text-slate-600">${l.Categoria}</td>
-            <td class="py-3 px-4 whitespace-nowrap ${corValor}">${formatarMoeda(l.Valor)}</td>
+            <td class="py-3 px-4 text-slate-600">${escapeHtml(l.Categoria)}</td>
+            <td class="py-3 px-4 whitespace-nowrap ${corValor}">${escapeHtml(formatarMoeda(l.Valor))}</td>
             <td class="py-3 px-4">${badgeStatus}</td>
             <td class="py-3 px-4 text-right whitespace-nowrap space-x-1">
-              ${!pago ? `<button onclick="baixarConta('${l.ID}', this)" title="Dar Baixa (Marcar como Pago)" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded text-xs font-medium"><i class="fa-solid fa-check mr-1"></i>Baixar</button>` : ''}
-              ${!pago ? `<button onclick="abrirModalAbatimento('${l.ID}')" title="Abater Adiantamento / Desconto na Parcela" class="bg-amber-500 hover:bg-amber-600 text-white px-2.5 py-1 rounded text-xs font-medium"><i class="fa-solid fa-hand-holding-dollar"></i></button>` : ''}
-              <button onclick="abrirModalEdicao('${l.ID}')" title="Editar Lançamento" class="text-blue-600 hover:bg-blue-50 px-2 py-1 rounded transition">
+              ${!pago ? `<button type="button" data-action="baixar" data-id="${idEsc}" title="Dar Baixa (Marcar como Pago)" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded text-xs font-medium"><i class="fa-solid fa-check mr-1"></i>Baixar</button>` : ''}
+              ${!pago ? `<button type="button" data-action="abater" data-id="${idEsc}" title="Abater Adiantamento / Desconto na Parcela" class="bg-amber-500 hover:bg-amber-600 text-white px-2.5 py-1 rounded text-xs font-medium"><i class="fa-solid fa-hand-holding-dollar"></i></button>` : ''}
+              <button type="button" data-action="editar" data-id="${idEsc}" title="Editar Lançamento" class="text-blue-600 hover:bg-blue-50 px-2 py-1 rounded transition">
                 <i class="fa-solid fa-pen-to-square"></i>
               </button>
-              <button onclick="excluirConta('${l.ID}', this)" title="Excluir Lançamento" class="text-slate-400 hover:text-rose-600 px-2 py-1 rounded transition">
+              <button type="button" data-action="excluir" data-id="${idEsc}" title="Excluir Lançamento" class="text-slate-400 hover:text-rose-600 px-2 py-1 rounded transition">
                 <i class="fa-solid fa-trash"></i>
               </button>
             </td>
@@ -1891,6 +2015,9 @@
         `;
       }).join('');
 
+      if (checkMaster) {
+        checkMaster.checked = idsPendentesVisiveis.size > 0 && selecionadosLote.size === idsPendentesVisiveis.size;
+      }
       atualizarContadorLote();
     }
 
@@ -1923,19 +2050,20 @@
           ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">Sim</span>`
           : `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-200 text-slate-600">Encerrado / Não</span>`;
 
+        const idCustoEsc = escapeHtml(c.ID_Custo);
         return `
           <tr class="hover:bg-slate-50">
-            <td class="py-3 px-4 font-bold text-slate-700">Todo dia ${c.Dia_Vencimento}</td>
-            <td class="py-3 px-4 font-medium text-slate-800">${c.Descricao}${badgeParc}</td>
-            <td class="py-3 px-4 text-slate-600">${c.Categoria}</td>
-            <td class="py-3 px-4 text-slate-500">${c.Centro_Custo}</td>
-            <td class="py-3 px-4 font-semibold text-rose-600">${formatarMoeda(c.Valor_Base)}</td>
+            <td class="py-3 px-4 font-bold text-slate-700">Todo dia ${escapeHtml(c.Dia_Vencimento)}</td>
+            <td class="py-3 px-4 font-medium text-slate-800">${escapeHtml(c.Descricao)}${badgeParc}</td>
+            <td class="py-3 px-4 text-slate-600">${escapeHtml(c.Categoria)}</td>
+            <td class="py-3 px-4 text-slate-500">${escapeHtml(c.Centro_Custo)}</td>
+            <td class="py-3 px-4 font-semibold text-rose-600">${escapeHtml(formatarMoeda(c.Valor_Base))}</td>
             <td class="py-3 px-4">${badgeAtivo}</td>
             <td class="py-3 px-4 text-right whitespace-nowrap space-x-1">
-              <button onclick="abrirModalEdicaoCustoOp('${c.ID_Custo}')" title="Editar Custo Fixo" class="text-blue-600 hover:bg-blue-50 px-2 py-1 rounded transition">
+              <button type="button" data-action="editar-custo" data-id="${idCustoEsc}" title="Editar Custo Fixo" class="text-blue-600 hover:bg-blue-50 px-2 py-1 rounded transition">
                 <i class="fa-solid fa-pen-to-square"></i>
               </button>
-              <button onclick="excluirCustoOp('${c.ID_Custo}', this)" title="Excluir Custo Fixo" class="text-slate-400 hover:text-rose-600 px-2 py-1 rounded transition">
+              <button type="button" data-action="excluir-custo" data-id="${idCustoEsc}" title="Excluir Custo Fixo" class="text-slate-400 hover:text-rose-600 px-2 py-1 rounded transition">
                 <i class="fa-solid fa-trash"></i>
               </button>
             </td>
@@ -1964,17 +2092,18 @@
           ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">Entrada (Receita)</span>`
           : `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-700">Saída (Despesa)</span>`;
 
+        const idCatEsc = escapeHtml(c.ID_Cat);
         return `
           <tr class="hover:bg-slate-50">
-            <td class="py-3 px-4 text-xs font-mono text-slate-400">${c.ID_Cat}</td>
-            <td class="py-3 px-4 font-medium text-slate-800">${c.Nome_Categoria}</td>
+            <td class="py-3 px-4 text-xs font-mono text-slate-400">${idCatEsc}</td>
+            <td class="py-3 px-4 font-medium text-slate-800">${escapeHtml(c.Nome_Categoria)}</td>
             <td class="py-3 px-4">${badgeFluxo}</td>
-            <td class="py-3 px-4 text-slate-600">${c.Classificacao_DRE || 'Geral'}</td>
+            <td class="py-3 px-4 text-slate-600">${escapeHtml(c.Classificacao_DRE || 'Geral')}</td>
             <td class="py-3 px-4 text-right whitespace-nowrap space-x-1">
-              <button onclick="abrirModalEdicaoCategoria('${c.ID_Cat}')" title="Editar Categoria" class="text-blue-600 hover:bg-blue-50 px-2 py-1 rounded transition">
+              <button type="button" data-action="editar-cat" data-id="${idCatEsc}" title="Editar Categoria" class="text-blue-600 hover:bg-blue-50 px-2 py-1 rounded transition">
                 <i class="fa-solid fa-pen-to-square"></i>
               </button>
-              <button onclick="excluirCategoria('${c.ID_Cat}', this)" title="Excluir Categoria" class="text-slate-400 hover:text-rose-600 px-2 py-1 rounded transition">
+              <button type="button" data-action="excluir-cat" data-id="${idCatEsc}" title="Excluir Categoria" class="text-slate-400 hover:text-rose-600 px-2 py-1 rounded transition">
                 <i class="fa-solid fa-trash"></i>
               </button>
             </td>
@@ -1987,14 +2116,14 @@
       atualizarSelectCategorias();
       const selectCop = document.getElementById('copCategoria');
       const saidas = estado.categorias.filter(c => c.Tipo_Fluxo === 'Saída');
-      selectCop.innerHTML = saidas.map(c => `<option value="${c.Nome_Categoria}">${c.Nome_Categoria}</option>`).join('');
+      selectCop.innerHTML = saidas.map(c => `<option value="${escapeHtml(c.Nome_Categoria)}">${escapeHtml(c.Nome_Categoria)}</option>`).join('');
     }
 
     function atualizarSelectCategorias(categoriaSelecionada = null) {
       const tipo = document.getElementById('lancTipo').value;
       const select = document.getElementById('lancCategoria');
       const filtradas = estado.categorias.filter(c => c.Tipo_Fluxo === tipo);
-      select.innerHTML = filtradas.map(c => `<option value="${c.Nome_Categoria}">${c.Nome_Categoria}</option>`).join('');
+      select.innerHTML = filtradas.map(c => `<option value="${escapeHtml(c.Nome_Categoria)}">${escapeHtml(c.Nome_Categoria)}</option>`).join('');
       if (categoriaSelecionada) {
         select.value = categoriaSelecionada;
       }
@@ -2019,7 +2148,7 @@
       const campoVenc = document.getElementById('lancVencimento');
       if (status === 'Pago') {
         if (!campoDataPagto.value) {
-          campoDataPagto.value = campoVenc.value || new Date().toISOString().slice(0, 10);
+          campoDataPagto.value = campoVenc.value || obterDataLocalISO();
         }
       } else {
         campoDataPagto.value = '';
@@ -2031,7 +2160,7 @@
       btn.disabled = false;
       btn.innerText = 'Salvar na Planilha';
 
-      const hojeStr = new Date().toISOString().slice(0, 10);
+      const hojeStr = obterDataLocalISO();
       document.getElementById('formLancamento').reset();
       document.getElementById('lancId').value = '';
       document.getElementById('lancTipo').value = tipoPadrao;
@@ -2095,7 +2224,7 @@
       document.getElementById('abatSubtitulo').innerText = `${item.Descricao} (Venc: ${item.Data_Vencimento || '-'})`;
       document.getElementById('abatUiValorAtual').innerText = formatarMoeda(valorAtual);
       document.getElementById('abatUiNovoSaldo').innerText = formatarMoeda(valorAtual);
-      document.getElementById('abatData').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('abatData').value = obterDataLocalISO();
       document.getElementById('abatForma').value = 'PIX';
 
       document.getElementById('modalAbatimento').classList.remove('hidden');
@@ -2271,7 +2400,7 @@
     }
 
     async function baixarConta(id, btnEl) {
-      const hoje = new Date().toISOString().slice(0, 10);
+      const hoje = obterDataLocalISO();
       await enviarPost({ acao: 'baixar_lancamento', id: id, data_pagamento: hoje }, btnEl, '...');
     }
 

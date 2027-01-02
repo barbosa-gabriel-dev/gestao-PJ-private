@@ -1,0 +1,8 @@
+# Arquivos locais do backend (Google Apps Script / clasp)
+.clasp.json
+.clasprc.json
+.claspignore
+appsscript.json
+Código.js
+Codigo.js
+*.gs
